@@ -294,6 +294,9 @@ def customize_args(spec):
     wrapper = "/var/lib/cloud/scripts/per-once/10-vmarea-first-boot-update"
     a.extend(["--upload", f"{ROOT}/files/per-once-wrapper:{wrapper}"])
     a.extend(["--chmod", f"0755:{wrapper}"])
+    # Uploads keep the user id and mode of the build machine, and id 1000 is the first user a customer creates.
+    configs = "/etc/vmarea/image.conf /etc/vmarea/README.txt /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf"
+    run(f"chown root:root /etc/vmarea {configs} /usr/local/sbin/vmarea-first-boot-update /usr/local/sbin/vmarea-swap {wrapper} && chmod 0644 {configs}")
     run("rm -rf /tmp/* /tmp/.[!.]* /var/tmp/* /var/tmp/.[!.]*")
     if spec.get("selinux_relabel"):
         a.append("--selinux-relabel")

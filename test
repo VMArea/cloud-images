@@ -285,6 +285,10 @@ done
 for f in /etc/sysconfig/qemu-ga /etc/default/qemu-guest-agent /etc/dracut.conf.d/90-vmarea.conf /etc/mkinitcpio.conf.d/vmarea.conf; do
   if [ -f "$f" ]; then head -3 "$f" | grep -qxF "$H" || echo "header: $f"; fi
 done
+for f in /etc/vmarea /etc/vmarea/* /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf /usr/local/sbin/vmarea-* /var/lib/cloud/scripts/per-once/*; do
+  find "$f" -maxdepth 0 \( ! -uid 0 -o ! -gid 0 -o -perm /022 \) | sed 's/^/not root only: /'
+done
+find / -xdev \( -uid 1000 -o -gid 1000 \) 2>/dev/null | head -5 | sed 's/^/owned by the first user: /'
 ls -A /root | while read f; do
   case "$f" in .bashrc|.bash_profile|.bash_logout|.cshrc|.tcshrc|.profile) ;; *) echo "root: $f" ;; esac
 done
