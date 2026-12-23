@@ -30,7 +30,7 @@ Available: Ubuntu 22.04, 24.04, 26.04; Debian 12, 13; AlmaLinux 8, 9, 10; Rocky 
 ./test output/debian-13-<date>.qcow2
 ```
 
-Builds and tests run on Linux with KVM. Required: qemu-system-x86, qemu-utils, libguestfs-tools, cloud-image-utils, genisoimage, openssh-client, sshpass, gnupg, python3 with PyYAML, and the keyring named in a recipe's `signature.keyring` (for Ubuntu, `ubuntu-keyring`).
+Builds and tests run on Linux with KVM. Required: qemu-system-x86, qemu-utils, libguestfs-tools, cloud-image-utils, genisoimage, openssh-client, sshpass, gnupg, python3 with PyYAML, `libguestfs-xfs` on Debian and Ubuntu (openSUSE needs it to grow its disk), and the keyring named in a recipe's `signature.keyring` (for Ubuntu, `ubuntu-keyring`).
 
 For SELinux guests the libguestfs appliance needs `setfiles`: install `policycoreutils` on the builder and add it to the appliance package list (`/usr/lib/x86_64-linux-gnu/guestfs/supermin.d/packages` on Debian and Ubuntu), then delete the cached appliance in `/var/tmp/.guestfs-*`. Without it libguestfs only marks the image for relabelling at first boot, and the relabel never gets to run.
 
