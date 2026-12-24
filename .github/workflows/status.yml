@@ -1,0 +1,54 @@
+name: Status page
+on:
+  workflow_call:
+    inputs:
+      watch_artifact:
+        description: Take the result of the check from this run
+        type: boolean
+        default: false
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: automation/python-ready
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.watch_artifact
+        with:
+          name: watch
+          path: result
+      - name: Build the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCH: ${{ inputs.watch_artifact && 'result/watch.json' || 'https://images.vmarea.com/watch.json' }}
+        run: publish/status site --watch "$WATCH"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: page
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Makes sure Python can read YAML and zstd exists.
+set -euo pipefail
+if python3 -c 'import yaml' 2>/dev/null && command -v zstd >/dev/null; then exit 0; fi
+sudo apt-get -q update
+sudo DEBIAN_FRONTEND=noninteractive apt-get -qy install --no-install-recommends python3-yaml zstd
+/usr/bin/python3 -c 'import yaml'

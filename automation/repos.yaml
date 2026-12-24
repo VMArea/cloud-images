@@ -1,0 +1,68 @@
+# Live package repositories per system. {v} is the recipe version, {major} its first number.
+# The hourly watch compares them with the package list of the published image.
+debian:
+  kind: deb
+  codenames: {"12": bookworm, "13": trixie}
+  base: https://deb.debian.org/debian
+  suites: ["{code}", "{code}-updates"]
+  security: {base: "https://security.debian.org/debian-security", suite: "{code}-security"}
+  components: [main]
+  tracker: https://security-tracker.debian.org/tracker/data/json
+ubuntu:
+  kind: deb
+  codenames: {"22.04": jammy, "24.04": noble, "26.04": resolute}
+  base: https://archive.ubuntu.com/ubuntu
+  suites: ["{code}", "{code}-updates"]
+  security: {base: "https://security.ubuntu.com/ubuntu", suite: "{code}-security"}
+  components: [main, universe]
+  notices: https://ubuntu.com/security/notices.json
+almalinux:
+  kind: rpm
+  repos:
+    - https://repo.almalinux.org/almalinux/{v}/BaseOS/x86_64/os
+    - https://repo.almalinux.org/almalinux/{v}/AppStream/x86_64/os
+    - https://repo.almalinux.org/almalinux/{v}/extras/x86_64/os
+rocky:
+  kind: rpm
+  repos:
+    - https://dl.rockylinux.org/pub/rocky/{v}/BaseOS/x86_64/os
+    - https://dl.rockylinux.org/pub/rocky/{v}/AppStream/x86_64/os
+    - https://dl.rockylinux.org/pub/rocky/{v}/extras/x86_64/os
+centos-stream:
+  kind: rpm
+  repos:
+    - https://mirror.stream.centos.org/{v}-stream/BaseOS/x86_64/os
+    - https://mirror.stream.centos.org/{v}-stream/AppStream/x86_64/os
+  # These repositories carry no advisories, so urgency comes from the same package names here.
+  advisories_by_name:
+    - https://repo.almalinux.org/almalinux/{v}/BaseOS/x86_64/os
+    - https://repo.almalinux.org/almalinux/{v}/AppStream/x86_64/os
+fedora:
+  kind: rpm
+  repos:
+    - https://dl.fedoraproject.org/pub/fedora/linux/updates/{v}/Everything/x86_64
+opensuse-leap:
+  kind: rpm
+  repos:
+    - https://download.opensuse.org/distribution/leap/{v}/repo/oss/x86_64
+arch:
+  kind: pacman
+  repos:
+    - https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db
+    - https://geo.mirror.pkgbuild.com/extra/os/x86_64/extra.db
+  tracker: https://security.archlinux.org/issues/all.json
+freebsd:
+  kind: pkg
+  ports: https://pkg.freebsd.org/FreeBSD:{major}:amd64/quarterly/packagesite.pkg
+  base: https://pkg.freebsd.org/FreeBSD:{major}:amd64/base_release_{minor}/packagesite.pkg
+  tracker: https://vuxml.freebsd.org/freebsd/vuln.xml.xz
+
+# Used to rate a hole when the distribution itself gives no rating.
+ratings:
+  - https://repo.almalinux.org/almalinux/8/BaseOS/x86_64/os
+  - https://repo.almalinux.org/almalinux/8/AppStream/x86_64/os
+  - https://repo.almalinux.org/almalinux/9/BaseOS/x86_64/os
+  - https://repo.almalinux.org/almalinux/9/AppStream/x86_64/os
+  - https://repo.almalinux.org/almalinux/10/BaseOS/x86_64/os
+  - https://repo.almalinux.org/almalinux/10/AppStream/x86_64/os
+exploited: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json

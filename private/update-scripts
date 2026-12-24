@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Moves this checkout forward to the reviewed main branch, and never anywhere else.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+git fetch --quiet origin main
+git merge --quiet --ff-only origin/main
+git diff --quiet HEAD || { echo "this checkout has local changes" >&2; exit 1; }

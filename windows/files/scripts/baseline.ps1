@@ -78,5 +78,11 @@ $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfil
 $trigger = New-ScheduledTaskTrigger -Daily -At '01:00' -RandomDelay (New-TimeSpan -Hours 4)
 $settings = New-ScheduledTaskSettingsSet -Priority 7 -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries
 Register-ScheduledTask -TaskName 'VMArea Memory Trim' -TaskPath '\VMArea\' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Description 'Zeroes free memory once a day so the host can reclaim it. Safe to disable.' -Force | Out-Null
+if (Test-Path "$trimDir\evaluation.ps1") {
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File $trimDir\evaluation.ps1"
+    $trigger = New-ScheduledTaskTrigger -Daily -At '06:00' -RandomDelay (New-TimeSpan -Hours 2)
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries
+    Register-ScheduledTask -TaskName 'VMArea Evaluation' -TaskPath '\VMArea\' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Description 'Extends the Windows evaluation with slmgr.vbs /rearm shortly before it ends. Never restarts the server. Safe to disable.' -Force | Out-Null
+}
 Write-Output 'baseline applied'
 exit 0

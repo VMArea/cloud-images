@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Everything a pull request must pass. Needs no secret and no KVM.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+automation/python-ready
+VERSION=1.7.12
+SHA=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mapfile -t shell < <(git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && head -c 40 "$f" | grep -aqE '^#!/(usr/)?bin/(env )?(ba)?sh' && echo "$f"; done || true)
+mapfile -t python < <(git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && head -c 40 "$f" | grep -aq '^#!/usr/bin/env python3' && echo "$f"; done || true)
+echo "shell scripts: ${#shell[@]}, python programs: ${#python[@]}"
+for f in "${shell[@]}"; do
+  # Scripts that run inside an image are kept as small as possible, so only real errors count there.
+  case $f in files/*) shellcheck -S error "$f" ;; *) shellcheck -x -P publish -e SC2015 "$f" ;; esac
+done
+python3 - "${python[@]}" automation/lib/*.py <<'PY'
+import ast, sys
+for p in sys.argv[1:]:
+    ast.parse(open(p).read(), p)
+PY
+
+curl -fsSL -o "$tmp/a.tgz" "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+echo "$SHA  $tmp/a.tgz" | sha256sum --quiet -c -
+tar -xzf "$tmp/a.tgz" -C "$tmp" actionlint
+"$tmp/actionlint"
+
+python3 -m unittest discover -s automation/tests
+if command -v pwsh >/dev/null; then pwsh -NoProfile -File automation/tests/evaluation.tests.ps1; fi
+echo "all checks passed"

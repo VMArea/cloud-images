@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cloud images | VMArea</title>
-<meta name="description" content="Tested, signed cloud images for KVM and QEMU with cloud-init. Rebuilt every month.">
+<meta name="description" content="Tested, signed cloud images for KVM and QEMU with cloud-init. Checked every hour.">
 <meta property="og:title" content="VMArea cloud images">
-<meta property="og:description" content="Tested, signed cloud images for KVM and QEMU with cloud-init. Rebuilt every month.">
+<meta property="og:description" content="Tested, signed cloud images for KVM and QEMU with cloud-init. Checked every hour.">
 <meta property="og:image" content="https://raw.githubusercontent.com/VMArea/cloud-images/main/.github/assets/social-preview.png">
 <link rel="preload" href="fonts/BricolageGrotesque-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -71,6 +71,7 @@ dl div:last-child{border-bottom:0}
 dt{color:var(--mut);font-size:14px}
 dd{margin:0;font-size:15px;min-width:0}
 .mono{font:13px var(--mono)}
+.note{margin:0 0 22px;padding:12px 16px;border:1px solid var(--line-strong);border-radius:10px;color:var(--warn);font-size:14px}
 .ok{color:var(--pri)}.warn{color:var(--warn)}
 .hint{color:var(--mut);font-size:13px;display:block;margin-top:2px}
 .hash{display:flex;align-items:center;gap:12px}
@@ -95,8 +96,9 @@ noscript ul{line-height:2}
 <main class="wrap">
   <section class="hero">
     <h1>Pick an image. <span class="m">Boot it anywhere KVM runs.</span></h1>
-    <p class="lead">Official distro images with cloud-init. Tested, signed and rebuilt every month.</p>
+    <p class="lead">Official distro images with cloud-init. Checked every hour, tested and signed.</p>
   </section>
+  <p class="note" id="note" role="status" hidden></p>
   <div class="pick" id="os" role="group" aria-label="Operating system"></div>
   <div class="pick versions" id="ver" role="group" aria-label="Version"></div>
   <section class="panel" id="panel" aria-live="polite"></section>
@@ -133,6 +135,17 @@ noscript ul{line-height:2}
     return parts.length ? '<span class="warn">' + parts.join(", ") + "</span>" : '<span class="ok">None</span>';
   }
 
+  function waiting(r) {
+    var w = r.waiting;
+    if (!w) return '<span class="m">Not checked yet</span>';
+    var parts = [];
+    if (w.exploited) parts.push(w.exploited + " for actively exploited holes");
+    if (w.critical) parts.push(w.critical + " critical");
+    if (w.normal) parts.push(w.normal + " normal");
+    if (!parts.length) return '<span class="ok">None</span>';
+    return '<span class="' + (w.exploited || w.critical ? "warn" : "") + '">' + parts.join(", ") + '</span><span class="hint">Released after this build. New servers install security updates on first boot.</span>';
+  }
+
   function chips(box, items, active, onPick, cls) {
     box.innerHTML = "";
     items.forEach(function (it) {
@@ -149,7 +162,12 @@ noscript ul{line-height:2}
     var r = list.filter(function (x) { return x.version === state.ver; })[0] || list[0];
     state.ver = r.version;
     chips(el("os"), oses.map(function (o) { return {key: o, text: names[o] || o}; }), state.os, function (k) { state.os = k; state.ver = null; go(); });
-    chips(el("ver"), list.map(function (x) { return {key: x.version, text: x.version}; }), state.ver, function (k) { state.ver = k; go(); }, "v");
+    chips(el("ver"), list.map(function (x) { return {key: x.version, text: x.version + (x.deprecated ? " (deprecated)" : "")}; }), state.ver, function (k) { state.ver = k; go(); }, "v");
+    var gone = r.withdrawn.map(function (w) { return '<span class="warn">' + esc(w.tag) + '</span><span class="hint">' + esc(w.reason) + "</span>"; }).join("");
+    if (!r.build) {
+      el("panel").innerHTML = "<h2>" + esc(label(state.os, r)) + '</h2><p class="sub">No build is offered right now.</p>' + gone;
+      return;
+    }
     var L = r.links, files = [["SHA256SUMS", L.checksums], ["Signature", L.signature], ["SBOM", L.sbom], ["Scan report", L.vulnerabilities], ["Changes", L.changes]];
     var row = function (k, v) { return "<div><dt>" + k + "</dt><dd>" + v + "</dd></div>"; };
     var p = el("panel");
@@ -159,7 +177,11 @@ noscript ul{line-height:2}
       "<details" + (state.open ? " open" : "") + "><summary>" + (state.open ? "Hide" : "Show") + " details</summary><dl>" +
       row("Built", day(r.build_date)) +
       row("Tests", r.test === "pass" ? '<span class="ok">' + esc(r.test_summary || "Passed") + "</span>" : '<span class="warn">' + esc(r.test) + "</span>") +
-      row("Security fixes", fixes(r) + '<span class="hint">Released after this build, installed on first boot.</span>') +
+      row("Waiting updates", waiting(r)) +
+      row("Known holes with a fix", fixes(r) + '<span class="hint">Counted by a scanner on the day of the build.</span>') +
+      (r.support_ends ? row("Supported until", (r.deprecated ? '<span class="warn">' + day(r.support_ends) + '</span><span class="hint">Deprecated: the vendor ships no more fixes.</span>' : day(r.support_ends))) : "") +
+      row("Verify", r.signing === "keyless" ? '<a href="https://github.com/VMArea/cloud-images/blob/main/docs/signing.md">Signed by our release workflow</a>' : '<a href="https://github.com/VMArea/cloud-images/blob/main/docs/signing.md#older-releases">Older signature, please read the notes</a>') +
+      (gone ? row("Withdrawn builds", gone) : "") +
       (r.sha256 ? row("SHA-256", '<span class="hash"><code title="' + esc(r.sha256) + '">' + esc(r.sha256) + '</code><button class="copy" type="button">Copy</button></span>') : "") +
       row("Files", '<span class="files">' + files.filter(function (f) { return f[1]; }).map(function (f) { return '<a href="' + esc(f[1]) + '">' + f[0] + "</a>"; }).join("") + "</span>") +
       "</dl></details>";
@@ -190,7 +212,11 @@ noscript ul{line-height:2}
   state = fromHash();
   render(false);
   window.addEventListener("hashchange", function () { var o = state.open; state = fromHash(); state.open = o; render(true); });
-  el("rel").textContent = "Release " + data.release;
+  var last = data.checked_at ? new Date(data.checked_at) : null, hours = last ? (Date.now() - last) / 36e5 : null, note = el("note");
+  el("rel").textContent = last ? "Last check " + last.toLocaleString("en-GB", {dateStyle: "medium", timeStyle: "short", timeZone: "UTC"}) + " UTC" : "Not checked yet";
+  if (data.paused) note.textContent = "Automatic builds are paused.";
+  else if (hours > 3) note.textContent = "Checks are late. The last one ran " + Math.floor(hours) + " hours ago.";
+  note.hidden = !note.textContent;
 })();
 </script>
 </body>

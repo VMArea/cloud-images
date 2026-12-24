@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Deletes old builds of one image. Other images are never touched, and neither are the newest builds
+of an image, so no version disappears. Dry run unless --yes is given."""
+import argparse
+import datetime as dt
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "automation"))
+from lib import inventory  # noqa: E402
+from lib.common import IMAGE_ID  # noqa: E402
+
+KEEP, DAYS = 3, 30
+
+
+def expired(image, builds, now):
+    """builds: newest first."""
+    good = [b for b in builds if not b["withdrawn"]]
+    keep = {b["tag"] for b in good[:KEEP]}
+    out = []
+    for b in builds:
+        if b["image"] != image or b.get("legacy") or b["tag"] in keep or len(good) < KEEP:
+            continue
+        age = now - dt.datetime.strptime(b["published_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        if age > dt.timedelta(days=DAYS):
+            out.append(b["tag"])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("image", help="for example debian-13")
+    ap.add_argument("--yes", action="store_true")
+    a = ap.parse_args()
+    if not IMAGE_ID.fullmatch(a.image):
+        sys.exit("not an image id")
+    old = expired(a.image, inventory.github().get(a.image, []), dt.datetime.now(dt.timezone.utc))
+    for tag in old:
+        if a.yes:
+            subprocess.run(["gh", "release", "delete", tag, "--repo", inventory.REPO, "--yes"], check=True)
+        print(("deleted " if a.yes else "would delete ") + tag)
+    print(f"{len(old)} old build(s) of {a.image}")
+
+
+if __name__ == "__main__":
+    main()

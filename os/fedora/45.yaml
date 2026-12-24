@@ -1,0 +1,19 @@
+name: fedora
+version: "45"
+arch: amd64
+package_manager: dnf
+first_boot_update: full
+selinux_relabel: true
+source:
+  url: https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2
+checksum:
+  url: https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-45-1.4-x86_64-CHECKSUM
+  algo: sha256
+signature:
+  url: https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-45-1.4-x86_64-CHECKSUM
+  kind: clearsign
+  key: keys/fedora-45.asc
+  fingerprint: 4F50A6114CD5C6976A7F1179655A4B02F577861E
+eol:
+  product: fedora
+  cycle: "45"

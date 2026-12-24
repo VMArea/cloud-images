@@ -1,0 +1,54 @@
+name: Withdraw
+run-name: Withdraw ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to withdraw, for example debian-13-20261223.12
+        required: true
+        type: string
+      reason:
+        description: Reason, shown to everybody
+        required: true
+        type: string
+      delete_files:
+        description: Also delete the files. Only if they are dangerous; the name can never be used again
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: withdraw
+  cancel-in-progress: false
+
+jobs:
+  withdraw:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mark the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          REASON: ${{ inputs.reason }}
+          DELETE: ${{ inputs.delete_files }}
+        run: |
+          args=(--yes)
+          if [ "$DELETE" = true ]; then args+=(--delete); fi
+          publish/withdraw "$TAG" "$REASON" "${args[@]}"
+
+  status:
+    needs: withdraw
+    uses: ./.github/workflows/status.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,0 +1,13 @@
+# Managed by VMArea. See /etc/vmarea/README.txt
+[Unit]
+Description=Install security updates
+Documentation=file:///etc/vmarea/README.txt
+Wants=network-online.target
+After=network-online.target vmarea-first-boot-update.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vmarea-first-boot-update daily
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

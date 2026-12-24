@@ -17,6 +17,7 @@ FQDN = HOSTNAME + ".example.com"
 GiB = 1024 ** 3
 
 results = []
+facts = {}
 BSD = False
 
 
@@ -271,6 +272,68 @@ def shutdown(vm):
         vm.kill()
 
 
+FACTS = r"""
+echo "[users]"; cut -d: -f1,3 /etc/passwd
+echo "[sudoers]"; ls /etc/sudoers.d 2>/dev/null
+echo "[ports]"; ss -Hlntu 2>/dev/null | awk '{print $1" "$5}' | grep -vE ' (127[.]|\[::1\]|[^ ]*%lo:)' | sed -E 's/ .*:([0-9]+)$/ \1/' | awk '!($1=="udp" && $2>=32768)'
+echo "[services]"; systemctl list-unit-files --state=enabled --no-legend --no-pager | awk '{print $1}'
+echo "[privileged]"; find / -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null
+echo "[capabilities]"; getcap -r / 2>/dev/null | awk '{print $1}'
+"""
+
+
+def collect_facts(vm):
+    """What a new server exposes. The release step compares this with the previous build."""
+    r = vm.ssh(FACTS, timeout=300)
+    section = None
+    for line in r.stdout.splitlines():
+        if line.startswith("[") and line.endswith("]"):
+            section = facts.setdefault(line[1:-1], [])
+        elif section is not None and line.strip():
+            section.append(line.strip())
+    for k in facts:
+        facts[k] = sorted(set(facts[k]))
+    return True if facts.get("users") and facts.get("services") and facts.get("ports") else f"incomplete: {r.stderr.strip()[-200:]}"
+
+
+def daily_updates(vm):
+    """The timer is on, a real run works without a restart, and one command turns it off and on."""
+    def sh(cmd, timeout=1800):
+        return vm.ssh(cmd, timeout=timeout)
+
+    if sh("vmarea-auto-updates status").stdout.strip() != "on":
+        return "daily updates are not on"
+    boot = sh("cat /proc/sys/kernel/random/boot_id").stdout.strip()
+    if sh("command -v apt-get").returncode == 0:
+        conf = sh("apt-config dump").stdout
+        for want in ('APT::Periodic::Enable "1";', 'APT::Periodic::Update-Package-Lists "1";', 'APT::Periodic::Unattended-Upgrade "1";', 'Unattended-Upgrade::Automatic-Reboot "false";'):
+            if want not in conf:
+                return f"apt setting missing: {want}"
+        timers = ["apt-daily.timer", "apt-daily-upgrade.timer"]
+        r = sh("rm -f /var/lib/apt/periodic/*-stamp; systemctl start apt-daily.service && systemctl start apt-daily-upgrade.service && "
+               "test -e /var/lib/apt/periodic/unattended-upgrades-stamp && unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'")
+        if r.returncode != 0 or "security" not in r.stdout.lower():
+            return f"the daily run failed: {(r.stdout + r.stderr).strip()[-300:]}"
+    else:
+        timers = ["vmarea-daily-update.timer"]
+        r = sh("systemctl start vmarea-daily-update.service; cat /var/lib/vmarea/daily-update")
+        if r.stdout.split()[1:2] != ["0"]:
+            return f"the daily run failed: {(r.stdout + r.stderr).strip()[-300:]} {sh('tail -5 /var/log/vmarea-daily-update.log').stdout[-300:]}"
+        log = sh("cat /var/log/vmarea-daily-update.log").stdout
+        if not log.strip():
+            return "the daily run left no log"
+    for t in timers:
+        nxt = sh(f"systemctl show -p NextElapseUSecRealtime --value {t}").stdout.strip()
+        if not nxt or nxt in ("0", "n/a"):
+            return f"{t} has no next run"
+    if sh("cat /proc/sys/kernel/random/boot_id").stdout.strip() != boot or sh("test -e /run/systemd/shutdown/scheduled").returncode == 0:
+        return "the server restarted or a restart is scheduled"
+    if sh("vmarea-auto-updates off; vmarea-auto-updates status").stdout.strip() != "off":
+        return "switching off did not work"
+    if sh("vmarea-auto-updates on; vmarea-auto-updates status").stdout.strip() != "on":
+        return "switching on again did not work"
+
+
 def static_checks(image):
     import hashlib
     with open(os.path.join(ROOT, "files", "README.txt"), "rb") as f:
@@ -279,13 +342,14 @@ def static_checks(image):
 H='# Managed by VMArea. See /etc/vmarea/README.txt'
 sum=$(sha256sum /etc/vmarea/README.txt 2>/dev/null | cut -d' ' -f1)
 [ "$sum" = "SHA" ] || echo "readme: missing or different"
-for f in /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf /usr/local/sbin/vmarea-swap /usr/local/sbin/vmarea-first-boot-update /var/lib/cloud/scripts/per-once/10-vmarea-first-boot-update /etc/vmarea/image.conf; do
+for f in /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf /usr/local/sbin/vmarea-swap /usr/local/sbin/vmarea-first-boot-update /usr/local/sbin/vmarea-auto-updates /var/lib/cloud/scripts/per-once/10-vmarea-first-boot-update /etc/vmarea/image.conf; do
   head -3 "$f" 2>/dev/null | grep -qxF "$H" || echo "header: $f"
 done
-for f in /etc/sysconfig/qemu-ga /etc/default/qemu-guest-agent /etc/dracut.conf.d/90-vmarea.conf /etc/mkinitcpio.conf.d/vmarea.conf; do
+for f in /etc/sysconfig/qemu-ga /etc/default/qemu-guest-agent /etc/dracut.conf.d/90-vmarea.conf /etc/mkinitcpio.conf.d/vmarea.conf /etc/apt/apt.conf.d/90vmarea-auto-updates /etc/systemd/system/vmarea-daily-update.service /etc/systemd/system/vmarea-daily-update.timer; do
   if [ -f "$f" ]; then head -3 "$f" | grep -qxF "$H" || echo "header: $f"; fi
 done
-for f in /etc/vmarea /etc/vmarea/* /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf /usr/local/sbin/vmarea-* /var/lib/cloud/scripts/per-once/*; do
+for f in /etc/vmarea /etc/vmarea/* /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf /usr/local/sbin/vmarea-* /var/lib/cloud/scripts/per-once/* /etc/apt/apt.conf.d/90vmarea* /etc/systemd/system/vmarea-*; do
+  [ -e "$f" ] || continue
   find "$f" -maxdepth 0 \( ! -uid 0 -o ! -gid 0 -o -perm /022 \) | sed 's/^/not root only: /'
 done
 find / -xdev \( -uid 1000 -o -gid 1000 \) 2>/dev/null | head -5 | sed 's/^/owned by the first user: /'
@@ -331,6 +395,7 @@ def main():
     ap.add_argument("image")
     ap.add_argument("--no-package-upgrade", action="store_true", help="omit package_upgrade from the seed")
     ap.add_argument("--keep", action="store_true", help="keep the work directory")
+    ap.add_argument("--report", help="write result, checks and system facts to this JSON file")
     ap.add_argument("--workdir", default=os.path.join(ROOT, ".testrun"))
     args = ap.parse_args()
     global BSD
@@ -362,6 +427,8 @@ def main():
                 up[vm.label] = False
                 record(f"boot_ssh_key_{vm.label}", False, str(e))
         if not up["a"]:
+            if args.report:
+                write_report(args.report, args.image, 1, started)
             raise SystemExit(finish())
         record("boot_ssh_key", True)
 
@@ -481,10 +548,11 @@ def main():
                 return "root has no usable password hash"
 
         def console():
-            g = a.ssh("systemctl is-active getty@tty1").stdout.strip()
+            # Fedora 45 draws its text console with kmscon, which has its own login service.
+            g = "active" if "active" in a.ssh("systemctl is-active getty@tty1 kmsconvt@tty1").stdout.split() else "not active"
             p = a.ssh("passwd -S root").stdout.split()
             if g != "active":
-                return f"getty@tty1 is {g!r}"
+                return f"the login on tty1 is {g}"
             if len(p) < 2 or p[1] not in ("P", "PS"):
                 return f"root password status {p[1:2]}"
 
@@ -522,6 +590,11 @@ def main():
         def pkgs_bsd():
             r = a.ssh("for c in curl nano htop bash; do command -v $c >/dev/null || echo missing:$c; done; test -s /usr/local/share/certs/ca-root-nss.crt || echo missing:ca_root_nss")
             return True if not r.stdout.strip() else r.stdout.strip().replace(chr(10), " ")
+
+        if not BSD:
+            check("daily_security_updates", lambda: daily_updates(a))
+            if up.get("b"):
+                check("system_facts", lambda: collect_facts(b))
 
         check("extra_packages_present", pkgs_bsd if BSD else pkgs)
 
@@ -597,7 +670,21 @@ def main():
                 vm.kill()
         if not args.keep:
             shutil.rmtree(work, ignore_errors=True)
-    return finish(started)
+    code = finish(started)
+    if args.report:
+        write_report(args.report, args.image, code, started)
+    return code
+
+
+def write_report(path, image, code, started):
+    import hashlib
+    with open(image, "rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    with open(path, "w") as f:
+        json.dump({"result": "fail" if code else "pass", "tested_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                   "note": f"{sum(ok for _, ok in results)} passed, {sum(not ok for _, ok in results)} failed in {int(time.time() - started)}s",
+                   "image_sha256": digest, "checks": {n: ok for n, ok in results}, "facts": facts}, f, indent=2)
+        f.write("\n")
 
 
 def finish(started=None):

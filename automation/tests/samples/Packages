@@ -1,0 +1,8 @@
+Package: linux-image-cloud-amd64
+Source: linux-signed-amd64 (6.12.122+1)
+Version: 6.12.122-1
+Architecture: amd64
+
+Package: sudo
+Version: 1.9.16p2-3+deb13u9
+Architecture: amd64

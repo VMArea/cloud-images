@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="12">
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.33.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">90a1c7c2b2c2cb5b99ba8d4d30889e56f3914e6921a085b234eb1ca9505e480f</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1796829261" build="1796821839"/>
+  <size package="18220849" installed="72180570" archive="25652760"/>
+  <location href="Packages/kernel-core-5.14.0-741.33.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.34.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">b462087e2bbfd961a3a29b8999c243d06e691def43e8f2c18cad462ad0f0dfe2</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797014189" build="1797006702"/>
+  <size package="18233801" installed="72180402" archive="25652680"/>
+  <location href="Packages/kernel-core-5.14.0-741.34.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.35.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">9527c7eb05256f8ceb63eec116e2bf3a6dc95848354103a5f71d1bcee3af15e8</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797077175" build="1797069393"/>
+  <size package="18239689" installed="72189180" archive="25657068"/>
+  <location href="Packages/kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.36.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">2b90a12256bd7537645f4faac6571cd2cc02f5e1f058783ab92d01cdb09b9a61</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797424632" build="1797416892"/>
+  <size package="18249465" installed="72189858" archive="25657404"/>
+  <location href="Packages/kernel-core-5.14.0-741.36.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.37.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">d3776335391a42b4fca9ebda973f1b26a2c914d7db65c79dc6946b72bcccb443</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797516928" build="1797506975"/>
+  <size package="18260697" installed="72182954" archive="25653956"/>
+  <location href="Packages/kernel-core-5.14.0-741.37.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.37.2.el9_9"/>
+  <checksum type="sha256" pkgid="YES">a99427c8afa8ca0c69ed606ab57f2ea533ad7e6728a0cdf793ee4feffddd6dab</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797522672" build="1797513334"/>
+  <size package="18260781" installed="72182954" archive="25653956"/>
+  <location href="Packages/kernel-core-5.14.0-741.37.2.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="741.38.1.el9_9"/>
+  <checksum type="sha256" pkgid="YES">f8bc48ed8088b1249fe657d6d524451ee41e6c0be0e3c04f9843e618cffb3e7e</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1797934196" build="1797926880"/>
+  <size package="18265601" installed="72182980" archive="25653968"/>
+  <location href="Packages/kernel-core-5.14.0-741.38.1.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>libtalloc</name>
+  <arch>i686</arch>
+  <version epoch="0" ver="2.4.4" rel="1.el9"/>
+  <checksum type="sha256" pkgid="YES">2f4c1f0b60523187587a9c4c6a48de8a183741845354d967b45c51db331d7286</checksum>
+  <summary>The talloc library</summary>
+  <description>A library that implements a hierarchical allocator with destructors.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://talloc.samba.org/</url>
+  <time file="1788339610" build="1788273687"/>
+  <size package="34273" installed="64451" archive="65592"/>
+  <location href="Packages/libtalloc-2.4.4-1.el9.i686.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>libtalloc</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.4.4" rel="1.el9"/>
+  <checksum type="sha256" pkgid="YES">327a33e7a483a9ce1cd2fad3c7b613fd8d76ff8260aab31cd48d3bcc29bffccd</checksum>
+  <summary>The talloc library</summary>
+  <description>A library that implements a hierarchical allocator with destructors.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://talloc.samba.org/</url>
+  <time file="1788339638" build="1788272736"/>
+  <size package="33486" installed="65261" archive="66408"/>
+  <location href="Packages/libtalloc-2.4.4-1.el9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>libtalloc</name>
+  <arch>i686</arch>
+  <version epoch="0" ver="2.4.4" rel="2.el9_9"/>
+  <checksum type="sha256" pkgid="YES">ac2a1a3621db1e2a3d63a15d6ccb9072a67736b7ad193af1d78bce45b6d38d33</checksum>
+  <summary>The talloc library</summary>
+  <description>A library that implements a hierarchical allocator with destructors.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://talloc.samba.org/</url>
+  <time file="1797956784" build="1797956516"/>
+  <size package="34928" installed="64507" archive="65648"/>
+  <location href="Packages/libtalloc-2.4.4-2.el9_9.i686.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>libtalloc</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.4.4" rel="2.el9_9"/>
+  <checksum type="sha256" pkgid="YES">4ff01d3b9f3ac89d51c8ffe95173a3c93999c2a8fa440bd028d0d2e04ee7b6b6</checksum>
+  <summary>The talloc library</summary>
+  <description>A library that implements a hierarchical allocator with destructors.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://talloc.samba.org/</url>
+  <time file="1797956786" build="1797956519"/>
+  <size package="34005" installed="65317" archive="66464"/>
+  <location href="Packages/libtalloc-2.4.4-2.el9_9.x86_64.rpm"/>
+  
+</package>
+<package type="rpm">
+  <name>sudo</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.9.17p2" rel="4.el9_9.3"/>
+  <checksum type="sha256" pkgid="YES">4cfa52a7c14d879286de444906def6a15daa34cf0b4a6a76ebbee2e2456a2dde</checksum>
+  <summary>Allows restricted root access for specified users</summary>
+  <description>Sudo (superuser do) allows a system administrator to give certain
+users (or groups of users) the ability to run some (or all) commands
+as root while logging all commands and arguments. Sudo operates on a
+per-command basis.  It is not a replacement for the shell.  Features
+include: the ability to restrict what commands a user may run on a
+per-host basis, copious logging of each command (providing a clear
+audit trail of who did what), a configurable timeout of the sudo
+command, and the ability to use the same configuration file (sudoers)
+on many different machines.</description>
+  <packager>AlmaLinux Packaging Team &lt;packager@almalinux.org&gt;</packager>
+  <url>https://www.sudo.ws</url>
+  <time file="1794462507" build="1794430317"/>
+  <size package="1368537" installed="5464642" archive="5489948"/>
+  <location href="Packages/sudo-1.9.17p2-4.el9_9.3.x86_64.rpm"/>
+  
+</package>
+</metadata>

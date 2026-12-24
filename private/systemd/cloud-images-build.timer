@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for private cloud images to build
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=15min
+
+[Install]
+WantedBy=timers.target

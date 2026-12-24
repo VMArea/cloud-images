@@ -207,6 +207,14 @@ def facts(vm):
         raise
 
 
+EVALUATION_PS = r'''
+function State { $s = Get-CimInstance SoftwareLicensingService; $p = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1; "$($s.RemainingWindowsReArmCount) $($p.RemainingSkuReArmCount) $((Get-CimInstance Win32_OperatingSystem).LastBootUpTime.Ticks)" }
+$before = State
+$t = Get-ScheduledTask -TaskPath '\VMArea\' -TaskName 'VMArea Evaluation' -ErrorAction SilentlyContinue
+if ($t) { Start-ScheduledTask -InputObject $t; for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; if ((Get-ScheduledTask -TaskPath '\VMArea\' -TaskName 'VMArea Evaluation').State -eq 'Ready') { break } } }
+$d = & C:\ProgramData\VMArea\evaluation.ps1 -DecideOnly -Facts @{ Edition = 'ServerStandardEval'; Eval = $true; Status = 1; DaysLeft = 3; Left = 1 }
+ConvertTo-Json -Compress -InputObject @{ task = [bool]$t; result = (Get-ScheduledTaskInfo -TaskPath '\VMArea\' -TaskName 'VMArea Evaluation').LastTaskResult; same = ($before -eq (State)); before = $before; notice = (Test-Path 'C:\Users\Public\Desktop\Windows evaluation*'); decision = "$d" }
+'''
 EXPLORER_PS = r'''
 $p = @(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -gt 0 })
 ConvertTo-Json -Compress -InputObject @($p | ForEach-Object { "$($_.Id):$($_.SessionId)" })
@@ -382,6 +390,10 @@ def main():
         check("answer files and recycle bin cleaned", not f["unattend_left"] and not f["recycle"], (f["unattend_left"], f["recycle"]))
         found = traces(vm)
         check("no build password in any file", found == [], found)
+        rc, out, err = vm.qga.ps_retry(EVALUATION_PS, 300)
+        ev = json.loads(out.strip().splitlines()[-1])
+        check("evaluation task runs, extends nothing on a new server, no restart",
+              ev["task"] and ev["result"] == 0 and ev["same"] and not ev["notice"] and ev["decision"] == "extend", ev)
         check("guest agent service automatic", f["qga"] == "Running", f["qga"])
 
         check("Administrator password works (LogonUser)", logon(vm, pw1))

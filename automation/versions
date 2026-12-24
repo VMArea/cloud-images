@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Daily look at versions: refreshes support dates, marks what is past support as deprecated, reports new ones.
+It never removes a version."""
+import argparse
+import datetime as dt
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib.common import AUTO, ROOT, get, get_json, load_json, public_names, recipes, write_json  # noqa: E402
+
+LABEL = {"almalinux": "AlmaLinux", "arch": "Arch Linux", "centos-stream": "CentOS Stream", "debian": "Debian", "fedora": "Fedora",
+         "freebsd": "FreeBSD", "opensuse-leap": "openSUSE Leap", "rocky": "Rocky Linux", "ubuntu": "Ubuntu"}
+START, END = "<!-- versions:start -->", "<!-- versions:end -->"
+
+
+def table(specs, public):
+    rows = {}
+    for s in specs:
+        if s["name"] in public:
+            rows.setdefault(s["name"], []).append(s["version"] + (" (deprecated)" if s.get("deprecated") else ""))
+    key = lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[. ]", v)]  # noqa: E731
+    lines = ["| OS | Versions |", "|---|---|"]
+    lines += [f"| {LABEL[n]} | {', '.join(sorted(rows[n], key=key))} |" for n in sorted(rows, key=lambda n: LABEL[n].lower())]
+    return "\n".join(lines)
+
+
+def with_table(readme, text):
+    head, _, rest = readme.partition(START)
+    _, _, tail = rest.partition(END)
+    if not rest or not tail:
+        raise ValueError("README.md has no version table markers")
+    return f"{head}{START}\n{text}\n{END}{tail}"
+
+
+def new_versions(products, dates, today):
+    """Released versions newer than the oldest one we carry, still supported and without a recipe."""
+    out = []
+    for product, have in products.items():
+        major = all("." not in v for v in have)
+        for row in dates.get(product, []):
+            cycle, end = str(row["cycle"]), row.get("eol")
+            if cycle in have or (major and "." in cycle) or (not major and "." not in cycle) or not re.fullmatch(r"\d+(\.\d+)?", cycle):
+                continue
+            num = [int(x) for x in cycle.split(".")]
+            newer = num > min([int(x) for x in v.split(".")] for v in have)
+            lts = product != "ubuntu" or row.get("lts")
+            if newer and lts and str(row.get("releaseDate")) <= today and (not isinstance(end, str) or end > today) and end is not True:
+                out.append(f"{product} {cycle}")
+    return out
+
+
+def mark_deprecated(spec, end):
+    path = os.path.join(ROOT, spec["recipe"])
+    with open(path) as f:
+        text = f.read()
+    if "\ndeprecated:" not in text:
+        with open(path, "w") as f:
+            f.write(text.rstrip("\n") + f"\ndeprecated: true # support ended on {end}\n")
+
+
+def fedora_builds(specs):
+    """Fedora names one build in the address, so look whether a newer one exists."""
+    out = []
+    for s in specs:
+        m = s["name"] == "fedora" and re.search(r"(.*/)Fedora-Cloud-Base-Generic-\d+-([\d.]+)\.x86_64", s["source"]["url"])
+        if m:
+            found = set(re.findall(r"Fedora-Cloud-Base-Generic-%s-([\d.]+)\.x86_64\.qcow2" % s["version"], get(m.group(1)).decode("utf-8", "replace")))
+            if found and m.group(2) not in found:
+                out.append(f"{s['id']}: the recipe uses build {m.group(2)}, upstream has {', '.join(sorted(found))}")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--write", action="store_true", help="change eol.json, the recipes and README.md")
+    ap.add_argument("--notes", help="write new versions and problems to this file")
+    ap.add_argument("--offline", action="store_true", help="only use the dates in this repository")
+    a = ap.parse_args()
+    today = dt.date.today().isoformat()
+    specs = list(recipes().values())
+    eol = load_json(os.path.join(AUTO, "eol.json"), {})
+    products, live, notes = {}, {}, []
+    for s in specs:
+        if s.get("eol"):
+            products.setdefault(s["eol"]["product"], set()).add(str(s["eol"]["cycle"]))
+    windows = os.path.join(ROOT, "windows", "os")
+    products["windows-server"] = {re.sub(r"server-|\.yaml", "", f) for f in os.listdir(windows)}
+    for product in [] if a.offline else sorted(products):
+        try:
+            live[product] = get_json(f"https://endoflife.date/api/{product}.json")
+        except Exception as e:
+            notes.append(f"{product}: support dates could not be read ({type(e).__name__}); the stored ones stay in use")
+            continue
+        for row in live[product]:
+            if str(row["cycle"]) in products[product] and isinstance(row.get("eol"), str):
+                eol.setdefault(product, {})[str(row["cycle"])] = dt.date.fromisoformat(row["eol"]).isoformat()
+    for s in specs:
+        end = s.get("eol") and eol.get(s["eol"]["product"], {}).get(str(s["eol"]["cycle"]))
+        if s.get("eol") and not end:
+            notes.append(f"{s['id']}: no support date known")
+        if end and end <= today and not s.get("deprecated"):
+            s["deprecated"] = True
+            notes.append(f"{s['id']}: support ended on {end}, marked as deprecated. It stays until a person removes it")
+            if a.write:
+                mark_deprecated(s, end)
+        elif end and (dt.date.fromisoformat(end) - dt.date.today()).days in (90, 30, 7):
+            notes.append(f"{s['id']}: support ends on {end}")
+    for cycle in sorted(products.pop("windows-server")):
+        if (eol.get("windows-server", {}).get(cycle) or "9") <= today:
+            notes.append(f"windows-{cycle}: support ended")
+    notes += [f"New version: {v}" for v in new_versions(products, live, today)]
+    if not a.offline:
+        try:
+            notes += fedora_builds(specs)
+        except Exception as e:
+            notes.append(f"fedora: folder could not be read ({type(e).__name__})")
+    if a.write:
+        write_json(os.path.join(AUTO, "eol.json"), eol)
+        path = os.path.join(ROOT, "README.md")
+        with open(path) as f:
+            readme = f.read()
+        with open(path, "w") as f:
+            f.write(with_table(readme, table(specs, public_names())))
+    print("\n".join(notes) or "nothing new")
+    if a.notes:
+        with open(a.notes, "w") as f:
+            f.write("".join(f"- {n}\n" for n in notes))
+
+
+if __name__ == "__main__":
+    main()

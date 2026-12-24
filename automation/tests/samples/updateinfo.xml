@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<updates>
+<update from="packager@almalinux.org" status="final" type="security" version="3">
+    <id>ALSA-2026:113789</id>
+    <title>Important: kernel security, bug fix, and enhancement update</title>
+    <issued date="2026-12-11 00:00:00"/>
+    <updated date="2026-12-14 08:31:50"/>
+    <rights>Copyright 2026 AlmaLinux OS</rights>
+    <release>0</release>
+    <pushcount>1</pushcount>
+    <severity>Important</severity>
+    <summary>kernel security, bug fix, and enhancement update</summary>
+    <description>shortened</description>
+    <solution>For details on how to apply this update, which includes the changes described in this advisory, refer to:
+
+https://access.redhat.com/articles/11258</solution>
+    <references>
+      <reference href="https://access.redhat.com/errata/RHSA-2026:113789" id="RHSA-2026:113789" type="rhsa" title="RHSA-2026:113789"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-139155" id="CVE-2026-139155" type="cve" title="CVE-2026-139155"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-139401" id="CVE-2026-139401" type="cve" title="CVE-2026-139401"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-139795" id="CVE-2026-139795" type="cve" title="CVE-2026-139795"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143010" id="CVE-2026-143010" type="cve" title="CVE-2026-143010"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143099" id="CVE-2026-143099" type="cve" title="CVE-2026-143099"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143156" id="CVE-2026-143156" type="cve" title="CVE-2026-143156"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143286" id="CVE-2026-143286" type="cve" title="CVE-2026-143286"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143287" id="CVE-2026-143287" type="cve" title="CVE-2026-143287"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143526" id="CVE-2026-143526" type="cve" title="CVE-2026-143526"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143527" id="CVE-2026-143527" type="cve" title="CVE-2026-143527"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143568" id="CVE-2026-143568" type="cve" title="CVE-2026-143568"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-143587" id="CVE-2026-143587" type="cve" title="CVE-2026-143587"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-52910" id="CVE-2026-52910" type="cve" title="CVE-2026-52910"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-72065" id="CVE-2026-72065" type="cve" title="CVE-2026-72065"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-72135" id="CVE-2026-72135" type="cve" title="CVE-2026-72135"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-72338" id="CVE-2026-72338" type="cve" title="CVE-2026-72338"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-80971" id="CVE-2026-80971" type="cve" title="CVE-2026-80971"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-89786" id="CVE-2026-89786" type="cve" title="CVE-2026-89786"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-89899" id="CVE-2026-89899" type="cve" title="CVE-2026-89899"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-89968" id="CVE-2026-89968" type="cve" title="CVE-2026-89968"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-90013" id="CVE-2026-90013" type="cve" title="CVE-2026-90013"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-98853" id="CVE-2026-98853" type="cve" title="CVE-2026-98853"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99283" id="CVE-2026-99283" type="cve" title="CVE-2026-99283"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99310" id="CVE-2026-99310" type="cve" title="CVE-2026-99310"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99355" id="CVE-2026-99355" type="cve" title="CVE-2026-99355"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99357" id="CVE-2026-99357" type="cve" title="CVE-2026-99357"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99366" id="CVE-2026-99366" type="cve" title="CVE-2026-99366"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99677" id="CVE-2026-99677" type="cve" title="CVE-2026-99677"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99679" id="CVE-2026-99679" type="cve" title="CVE-2026-99679"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-99935" id="CVE-2026-99935" type="cve" title="CVE-2026-99935"/>
+      <reference href="https://bugzilla.redhat.com/2490779" id="2490779" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2516327" id="2516327" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2516521" id="2516521" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2516543" id="2516543" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2532082" id="2532082" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2535077" id="2535077" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2535360" id="2535360" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2535397" id="2535397" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2535401" id="2535401" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2555206" id="2555206" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2568681" id="2568681" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2573859" id="2573859" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576687" id="2576687" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576711" id="2576711" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576736" id="2576736" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2577578" id="2577578" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2577579" id="2577579" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2586403" id="2586403" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2586884" id="2586884" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2587055" id="2587055" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2587064" id="2587064" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2589579" id="2589579" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2589672" id="2589672" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2589786" id="2589786" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2589798" id="2589798" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2589877" id="2589877" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2591825" id="2591825" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2591874" id="2591874" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2591891" id="2591891" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2591933" id="2591933" type="bugzilla" title=""/>
+      <reference href="https://errata.almalinux.org/9/ALSA-2026-113789.html" id="ALSA-2026:113789" type="self" title="ALSA-2026:113789"/>
+    </references>
+    <pkglist>
+      <collection short="almalinux-9-for-x86_64-baseos-rpms__9_9_default">
+        <name>almalinux-9-for-x86_64-baseos-rpms__9_9_default</name>
+        <package name="kernel-core" version="5.14.0" release="741.35.1.el9_9" epoch="0" arch="x86_64" src="kernel-5.14.0-741.35.1.el9_9.src.rpm">
+          <filename>kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm</filename>
+          <sum type="sha256">9527c7eb05256f8ceb63eec116e2bf3a6dc95848354103a5f71d1bcee3af15e8</sum>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+<update from="packager@almalinux.org" status="final" type="security" version="3">
+    <id>ALSA-2026:75571</id>
+    <title>Important: sudo security update</title>
+    <issued date="2026-10-05 00:00:00"/>
+    <updated date="2026-10-06 10:01:25"/>
+    <rights>Copyright 2026 AlmaLinux OS</rights>
+    <release>0</release>
+    <pushcount>1</pushcount>
+    <severity>Important</severity>
+    <summary>sudo security update</summary>
+    <description>shortened</description>
+    <solution>For details on how to apply this update, which includes the changes described in this advisory, refer to:
+
+https://access.redhat.com/articles/11258</solution>
+    <references>
+      <reference href="https://access.redhat.com/errata/RHSA-2026:75571" id="RHSA-2026:75571" type="rhsa" title="RHSA-2026:75571"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-96512" id="CVE-2026-96512" type="cve" title="CVE-2026-96512"/>
+      <reference href="https://bugzilla.redhat.com/2539327" id="2539327" type="bugzilla" title=""/>
+      <reference href="https://errata.almalinux.org/9/ALSA-2026-75571.html" id="ALSA-2026:75571" type="self" title="ALSA-2026:75571"/>
+    </references>
+    <pkglist>
+      <collection short="almalinux-9-for-x86_64-baseos-rpms__9_8_default">
+        <name>almalinux-9-for-x86_64-baseos-rpms__9_8_default</name>
+        <package name="sudo" version="1.9.17p2" release="3.el9_8.3" epoch="0" arch="x86_64" src="sudo-1.9.17p2-3.el9_8.3.src.rpm">
+          <filename>sudo-1.9.17p2-3.el9_8.3.x86_64.rpm</filename>
+          <sum type="sha256">997ed5260bd9a2605ce9cfee3f78e8252d9ee243f1bd025d3576d31ae8de85cc</sum>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+</updates>

@@ -3,37 +3,42 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VMArea/cloud-images/releases/latest"><img src="https://img.shields.io/github/v/release/VMArea/cloud-images?label=release&color=006f49" alt="Latest release"></a>
+  <a href="https://github.com/VMArea/cloud-images/releases"><img src="https://img.shields.io/badge/releases-one%20per%20image-006f49" alt="Releases"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/VMArea/cloud-images?color=006f49" alt="MIT licence"></a>
   <a href="https://images.vmarea.com"><img src="https://img.shields.io/badge/status-images.vmarea.com-006f49" alt="Image status"></a>
 </p>
 
-Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. New builds ship every month.
+Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. Every hour we check whether a published image misses an update.
 
 ## Images
 
+<!-- versions:start -->
 | OS | Versions |
 |---|---|
-| Debian | 12, 13 |
 | AlmaLinux | 8, 9, 10 |
-| Rocky Linux | 8, 9, 10 |
-| CentOS Stream | 9, 10 |
-| Fedora | 43, 44 |
-| openSUSE Leap | 16.0 |
 | Arch Linux | rolling |
-| FreeBSD | 14.5, 15.1 |
+| CentOS Stream | 9, 10 |
+| Debian | 12, 13 |
+| Fedora | 43 (deprecated), 44, 45 |
+| FreeBSD | 14.5, 15.1, 15.2 |
+| openSUSE Leap | 16.0, 16.1 |
+| Rocky Linux | 8, 9, 10 |
+<!-- versions:end -->
 
-Download from the [latest release](https://github.com/VMArea/cloud-images/releases/latest) or browse [images.vmarea.com](https://images.vmarea.com) for build dates, test results and vulnerability counts.
+Download the current build of each system from [images.vmarea.com](https://images.vmarea.com). It also shows build dates, test results, waiting updates and withdrawn builds. Every build is a release of its own, for example `debian-13-20261223.12`.
+
+Deprecated means that the vendor ships no more fixes. A deprecated version stays available; plan to move to a newer one.
 
 Ubuntu and Windows Server recipes are here too, but those images are not published: Ubuntu's trademark policy and Windows licensing do not allow it. Build them yourself.
 
 ## Quick start
 
-Verify, then boot with a cloud-init seed:
+Put the image, `SHA256SUMS` and `SHA256SUMS.sigstore.json` of one release into a folder. Check them, then boot with a cloud-init seed:
 
 ```sh
-curl -LO https://raw.githubusercontent.com/VMArea/cloud-images/main/publish/cosign.pub
-cosign verify-blob --key cosign.pub --bundle SHA256SUMS.sig --insecure-ignore-tlog SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/VMArea/cloud-images/.github/workflows/build.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 
 printf '#cloud-config\nuser: root\npassword: change-me\nchpasswd: {expire: false}\n' > user-data
@@ -43,14 +48,32 @@ qemu-system-x86_64 -enable-kvm -m 2048 -nic user,model=virtio \
   -drive file=debian-13-*.qcow2,if=virtio -drive file=seed.iso,if=virtio
 ```
 
-Log in as `root`. The disk grows to fill its size on first boot.
+Log in as `root`. The disk grows to fill its size on first boot. Builds from before December 2026 have another signature: see [docs/signing.md](docs/signing.md).
 
 ## What's inside
 
 - QEMU guest agent and cloud-init, ready for password, SSH key, hostname and network.
-- Security updates on first boot, a swap file sized to RAM, UTC and `en_US.UTF-8`.
+- Security updates on first boot and then every day (Linux). The server is never restarted for them. See [updates](#updates).
+- A swap file sized to RAM, UTC and `en_US.UTF-8`.
 - A few everyday tools: curl, wget, nano, vim, htop, unzip.
 - No machine ID, SSH host keys, logs or build leftovers.
+
+## Updates
+
+New Linux servers install updates once a day at a random time. A new kernel only runs after a restart, and that is your decision.
+
+| System | Every day |
+|---|---|
+| Debian, Ubuntu | Security updates, with `unattended-upgrades` |
+| AlmaLinux, Rocky Linux, openSUSE Leap | Security updates |
+| Fedora, CentOS Stream, Arch Linux | All updates |
+| FreeBSD | Nothing after the first boot: run `freebsd-update` and `pkg upgrade` yourself |
+
+CentOS Stream and Arch Linux do not mark security updates, so there is no smaller choice for them. Arch Linux can need a hand after a large update.
+
+```sh
+vmarea-auto-updates off      # and "on" or "status"
+```
 
 ## Build it yourself
 
@@ -63,7 +86,7 @@ Needs Linux with KVM. See [docs/building.md](docs/building.md) for requirements 
 
 ## Security
 
-Every release has a signed `SHA256SUMS`, an SBOM and a vulnerability scan per image. Vendor checksums and signatures are verified before anything is built. Report problems as described in [SECURITY.md](SECURITY.md).
+Every release has a signed `SHA256SUMS`, a record of where it was built, a software list and a vulnerability scan (no software list for FreeBSD). Vendor checksums and signatures are verified before anything is built. A build is only published when every check passes: see [docs/automation.md](docs/automation.md). Report problems as described in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 

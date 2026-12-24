@@ -1,0 +1,34 @@
+{
+ "notices": [
+  {
+   "id": "USN-9922-1",
+   "published": "2026-12-23T18:09:56.919119",
+   "cves_ids": [
+    "CVE-2026-99452",
+    "CVE-2026-99850",
+    "CVE-2026-53297",
+    "CVE-2026-139063"
+   ],
+   "release_packages": {
+    "noble": [
+     {
+      "name": "linux-nvidia-tegra",
+      "version": "6.8.0-1043.44"
+     },
+     {
+      "name": "linux-buildinfo-6.8.0-1043-nvidia-tegra",
+      "version": "6.8.0-1043.44"
+     },
+     {
+      "name": "linux-buildinfo-6.8.0-1043-nvidia-tegra-rt",
+      "version": "6.8.0-1043.44"
+     },
+     {
+      "name": "linux-headers-6.8.0-1043-nvidia-tegra",
+      "version": "6.8.0-1043.44"
+     }
+    ]
+   }
+  }
+ ]
+}

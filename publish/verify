@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
+# Checks downloaded files. Older releases (2026.11.03 and before) carry SHA256SUMS.sig and need the old public key.
+#   verify <download-dir>              new releases
+#   verify --key FILE <download-dir>   older releases, FILE is publish/cosign.pub
 set -euo pipefail
-dir=${1:?usage: verify <download-dir> [cosign.pub]}
-pub=${2:-cosign.pub}
-cd "$dir"
-cosign verify-blob --key "$pub" --bundle SHA256SUMS.sig --insecure-ignore-tlog SHA256SUMS
+. "$(dirname "$0")/lib.sh"
+need cosign sha256sum
+key=
+if [ "${1:-}" = --key ]; then key=$(realpath "${2:?--key needs a file}"); shift 2; fi
+cd "${1:?usage: verify [--key FILE] <download-dir>}"
+if [ -n "$key" ]; then
+  bundle=SHA256SUMS.sig
+  [ -f "$bundle" ] || bundle=SHA256SUMS.sigstore.json
+  cosign verify-blob --key "$key" --bundle "$bundle" --insecure-ignore-tlog SHA256SUMS
+else
+  [ -f SHA256SUMS.sigstore.json ] || die "SHA256SUMS.sigstore.json is missing. For release 2026.11.03 and older use --key publish/cosign.pub"
+  cosign verify-blob --bundle SHA256SUMS.sigstore.json --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" SHA256SUMS
+fi
 sha256sum --ignore-missing -c SHA256SUMS

@@ -1,0 +1,20 @@
+[Unit]
+Description=Build private cloud images that need it
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=cloud-images
+Group=cloud-images
+SupplementaryGroups=kvm
+EnvironmentFile=/etc/cloud-images/builder.env
+WorkingDirectory=/opt/cloud-images
+ExecStartPre=/opt/cloud-images/private/update-scripts
+ExecStart=/opt/cloud-images/private/build-cycle
+TimeoutStartSec=12h
+StateDirectory=cloud-images
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cloud-images /opt/cloud-images /var/tmp
+ProtectHome=yes
+PrivateTmp=yes

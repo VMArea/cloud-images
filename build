@@ -61,20 +61,23 @@ def expected_hash(sums_text, filename):
 
 
 def check_eol(spec):
+    """Past its support date a version is deprecated, not removed. The dates come from this repository,
+    so an outage elsewhere never stops a build."""
     eol = spec.get("eol")
     if not eol:
-        log("eol check skipped: rolling release")
         return None
-    url = f"https://endoflife.date/api/{eol['product']}/{eol['cycle']}.json"
-    data = json.loads(http_get(url))
-    value = data.get("eol")
-    if value is True:
-        die(f"{spec['name']} {spec['version']} is end of life")
-    if isinstance(value, str):
-        if datetime.date.fromisoformat(value) <= datetime.date.today():
-            die(f"{spec['name']} {spec['version']} reached end of life on {value}")
-    log(f"eol check ok: {value}")
+    with open(os.path.join(ROOT, "automation", "eol.json")) as f:
+        value = json.load(f).get(eol["product"], {}).get(str(eol["cycle"]))
+    if value and datetime.date.fromisoformat(value) <= datetime.date.today():
+        log(f"warning: {spec['name']} {spec['version']} is deprecated, support ended on {value}")
     return value
+
+
+def inputs_digest(recipe):
+    sys.path.insert(0, os.path.join(ROOT, "automation"))
+    from lib import common
+    want = os.path.realpath(recipe)
+    return next((common.inputs_digest(s) for s in common.recipes().values() if os.path.realpath(os.path.join(ROOT, s["recipe"])) == want), None)
 
 
 def build_keyring(sig, cache_dir):
@@ -227,13 +230,15 @@ def customize_args(spec):
         run(
             netup + "[ -e /dev/stdin ] || ln -s /proc/self/fd/0 /dev/stdin; pacman-key --init && pacman-key --populate archlinux && "
             "pacman -Syu --noconfirm --disable-sandbox && pacman -S --noconfirm --needed --disable-sandbox qemu-guest-agent cloud-init "
-            "curl wget nano vim htop ca-certificates unzip bash-completion"
+            "curl wget nano vim htop ca-certificates unzip bash-completion kernel-modules-hook"
         )
+        run("systemctl enable linux-modules-cleanup.service")
         run("gpgconf --homedir /etc/pacman.d/gnupg --kill all || true")
         run("systemctl disable systemd-time-wait-sync || true")
         pending = "l=$(pacman -Qu)"
     run(f"{pending}; n=$(printf '%s' \"$l\" | grep -c .); echo $n > /vmarea-pending; [ \"$n\" = 0 ] || {{ echo \"pending updates:\"; echo \"$l\"; false; }}")
     run(
+        "[ -f /usr/etc/sysconfig/qemu-ga ] && [ ! -f /etc/sysconfig/qemu-ga ] && mkdir -p /etc/sysconfig && echo FILTER_RPC_ARGS= > /etc/sysconfig/qemu-ga; "
         "for f in /etc/sysconfig/qemu-ga /etc/default/qemu-guest-agent; do [ -f $f ] && "
         "sed -i -E 's/^(BLACKLIST_RPC|BLOCK_RPCS|DAEMON_ARGS)=.*/\\1=/; s/^(FILTER_RPC_ARGS=).*/\\1/' $f && "
         f"sed -i '1i {HEADER}' $f; done; true"
@@ -262,6 +267,17 @@ def customize_args(spec):
     a.extend(["--chmod", "0755:/usr/local/sbin/vmarea-first-boot-update"])
     a.extend(["--upload", f"{ROOT}/files/vmarea-swap:/usr/local/sbin/vmarea-swap"])
     a.extend(["--chmod", "0755:/usr/local/sbin/vmarea-swap"])
+    a.extend(["--upload", f"{ROOT}/files/vmarea-auto-updates:/usr/local/sbin/vmarea-auto-updates"])
+    a.extend(["--chmod", "0755:/usr/local/sbin/vmarea-auto-updates"])
+    if pm == "apt":
+        auto = ["/etc/apt/apt.conf.d/90vmarea-auto-updates"]
+        a.extend(["--upload", f"{ROOT}/files/auto-updates-apt.conf:{auto[0]}"])
+        run("systemctl enable apt-daily.timer apt-daily-upgrade.timer")
+    else:
+        auto = ["/etc/systemd/system/vmarea-daily-update.service", "/etc/systemd/system/vmarea-daily-update.timer"]
+        for f in auto:
+            a.extend(["--upload", f"{ROOT}/files/{os.path.basename(f)}:{f}"])
+        run("systemctl enable vmarea-daily-update.timer")
     if pm == "apt" and mode == "security" and spec["name"] == "debian":
         run("sed -i '/label=Debian\";/d' /etc/apt/apt.conf.d/50unattended-upgrades")
 
@@ -295,8 +311,8 @@ def customize_args(spec):
     a.extend(["--upload", f"{ROOT}/files/per-once-wrapper:{wrapper}"])
     a.extend(["--chmod", f"0755:{wrapper}"])
     # Uploads keep the user id and mode of the build machine, and id 1000 is the first user a customer creates.
-    configs = "/etc/vmarea/image.conf /etc/vmarea/README.txt /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf"
-    run(f"chown root:root /etc/vmarea {configs} /usr/local/sbin/vmarea-first-boot-update /usr/local/sbin/vmarea-swap {wrapper} && chmod 0644 {configs}")
+    configs = "/etc/vmarea/image.conf /etc/vmarea/README.txt /etc/cloud/cloud.cfg.d/90-vmarea.cfg /etc/ssh/sshd_config.d/00-vmarea.conf " + " ".join(auto)
+    run(f"chown root:root /etc/vmarea {configs} /usr/local/sbin/vmarea-first-boot-update /usr/local/sbin/vmarea-swap /usr/local/sbin/vmarea-auto-updates {wrapper} && chmod 0644 {configs}")
     run("rm -rf /tmp/* /tmp/.[!.]* /var/tmp/* /var/tmp/.[!.]*")
     if spec.get("selinux_relabel"):
         a.append("--selinux-relabel")
@@ -354,6 +370,7 @@ def main():
     ap.add_argument("recipe")
     ap.add_argument("--cache", default=os.path.join(ROOT, "cache"))
     ap.add_argument("--output", default=os.path.join(ROOT, "output"))
+    ap.add_argument("--build-id", help="date and number, for example 20261223.12 (default: today's date)")
     args = ap.parse_args()
 
     with open(args.recipe) as f:
@@ -361,12 +378,15 @@ def main():
     name, version = spec["name"], str(spec["version"])
     spec["version"] = version
     started = datetime.datetime.now(datetime.timezone.utc)
+    build_id = args.build_id or started.strftime("%Y%m%d")
+    if not re.fullmatch(r"\d{8}(\.\d{1,9})?", build_id):
+        die(f"build id {build_id!r} is not a date with an optional number")
 
     eol = check_eol(spec)
     img, src_sum, signed = fetch_verified(spec, os.path.join(args.cache, f"{name}-{version}"))
 
     os.makedirs(args.output, exist_ok=True)
-    base = f"{name}-{version}-{started.strftime('%Y%m%d')}"
+    base = f"{name}-{version}-{build_id}"
     out = os.path.join(args.output, base + ".qcow2")
 
     work = tempfile.mkdtemp(prefix=f"build-{name}-{version}-")
@@ -448,6 +468,8 @@ def main():
         "source_checksum": {"algo": spec["checksum"]["algo"], "value": src_sum},
         "source_signature_verified": signed,
         "eol": eol,
+        "build": build_id,
+        "inputs_sha256": inputs_digest(args.recipe),
         "first_boot_update": spec["first_boot_update"],
         "commit": repo_commit(),
         "package_count": len(pkgs),

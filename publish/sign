@@ -1,27 +1,32 @@
 #!/usr/bin/env bash
+# Writes SHA256SUMS for a folder and signs it. This script never creates a key.
+#   sign <dir>              keyless, only inside the release workflow on GitHub
+#   sign --key FILE <dir>   with an existing key of a private builder; its images are never published
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 need cosign sha256sum
-dir=${1:?usage: sign <release-dir>}
-KEYDIR=${COSIGN_KEYDIR:-$HOME/.cosign}
+key=
+if [ "${1:-}" = --key ]; then key=${2:?--key needs a file}; shift 2; fi
+dir=${1:?usage: sign [--key FILE] <dir>}
 
-if [ ! -f "$KEYDIR/cosign.key" ]; then
-  mkdir -p "$KEYDIR"; chmod 700 "$KEYDIR"
-  if [ ! -f "$KEYDIR/password" ]; then
-    (umask 077; head -c 24 /dev/urandom | base64 > "$KEYDIR/password")
-  fi
-  (cd "$KEYDIR" && COSIGN_PASSWORD=$(cat password) cosign generate-key-pair >/dev/null)
-  chmod 600 "$KEYDIR/cosign.key"
-  cp "$KEYDIR/cosign.pub" "$HERE/cosign.pub"
-  echo "generated key pair in $KEYDIR; commit publish/cosign.pub only"
+if [ -n "$key" ]; then
+  [ -f "$key" ] || die "the key $key does not exist. It is not created here: see docs/signing.md"
+  [ -f "${key%.key}.pub" ] || die "the public half ${key%.key}.pub is missing"
+  key=$(realpath "$key")
+elif [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+  die "signing without a key only works in the release workflow; give --key FILE on a private builder"
 fi
-[ "$(stat -c %a "$KEYDIR/password")" = 600 ] || die "$KEYDIR/password must be mode 0600"
 
 cd "$dir"
-rm -f SHA256SUMS SHA256SUMS.sig
-find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
-COSIGN_PASSWORD=$(cat "$KEYDIR/password") cosign sign-blob --yes --key "$KEYDIR/cosign.key" \
-  --use-signing-config=false --tlog-upload=false --bundle SHA256SUMS.sig SHA256SUMS >/dev/null
-cosign verify-blob --key "$HERE/cosign.pub" --bundle SHA256SUMS.sig --insecure-ignore-tlog SHA256SUMS >/dev/null 2>&1
-chmod 644 SHA256SUMS.sig
+rm -f SHA256SUMS SHA256SUMS.sigstore.json
+find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\0' | LC_ALL=C sort -z | xargs -0 sha256sum -- > SHA256SUMS
+if [ -n "$key" ]; then
+  : "${COSIGN_PASSWORD:?COSIGN_PASSWORD is not set}"
+  cosign sign-blob --yes --key "$key" --use-signing-config=false --tlog-upload=false --bundle SHA256SUMS.sigstore.json SHA256SUMS >/dev/null
+  cosign verify-blob --key "${key%.key}.pub" --bundle SHA256SUMS.sigstore.json --insecure-ignore-tlog SHA256SUMS
+else
+  cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS >/dev/null
+  cosign verify-blob --bundle SHA256SUMS.sigstore.json --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" SHA256SUMS
+fi
+chmod 644 SHA256SUMS.sigstore.json
 echo "signed $dir ($(wc -l < SHA256SUMS) files)"

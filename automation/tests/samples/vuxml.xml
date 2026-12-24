@@ -1,0 +1,60 @@
+<vuxml xmlns="http://www.vuxml.org/apps/vuxml-1">
+<vuln vid="21d67915-f234-11f1-9efa-bc241121aa0a">
+    <topic>FreeBSD -- Unauthenticated remote denial of service in bsnmpd(1)</topic>
+    <affects>
+      <package>
+	<name>FreeBSD</name>
+	<range><ge>15.1</ge><lt>15.1_8</lt></range>
+	<range><ge>14.5</ge><lt>14.5_5</lt></range>
+	<range><ge>14.4</ge><lt>14.4_14</lt></range>
+      </package>
+    </affects>
+    
+    <references>
+      <cvename>CVE-2026-127756</cvename>
+      <freebsdsa>SA-26:98.bsnmp</freebsdsa>
+    </references>
+    <dates>
+      <discovery>2026-12-02</discovery>
+      <entry>2026-12-07</entry>
+    </dates>
+  </vuln>
+<vuln vid="14dab969-c797-11f1-a6ea-8447094a420f">
+    <topic>Curl -- Multiple vulnerabilities</topic>
+    <affects>
+      <package>
+	<name>curl</name>
+	<range><lt>8.23.0</lt></range>
+      </package>
+    </affects>
+    
+    <references>
+      <cvename>CVE-2026-107929</cvename>
+      <cvename>CVE-2026-107928</cvename>
+      <cvename>CVE-2026-94266</cvename>
+      <cvename>CVE-2026-94265</cvename>
+      <cvename>CVE-2026-92386</cvename>
+      <cvename>CVE-2026-92387</cvename>
+      <cvename>CVE-2026-92388</cvename>
+      <cvename>CVE-2026-92389</cvename>
+      <cvename>CVE-2026-92390</cvename>
+      <cvename>CVE-2026-92391</cvename>
+      <cvename>CVE-2026-92392</cvename>
+      <cvename>CVE-2026-86410</cvename>
+      <cvename>CVE-2026-86412</cvename>
+      <cvename>CVE-2026-86413</cvename>
+      <cvename>CVE-2026-86414</cvename>
+      <cvename>CVE-2026-86415</cvename>
+      <cvename>CVE-2026-87861</cvename>
+      <cvename>CVE-2026-87862</cvename>
+      <cvename>CVE-2026-87863</cvename>
+      <cvename>CVE-2026-87865</cvename>
+      <cvename>CVE-2026-87866</cvename>
+      <url>https://curl.se/docs/security.html</url>
+    </references>
+    <dates>
+      <discovery>2026-10-14</discovery>
+      <entry>2026-10-14</entry>
+    </dates>
+  </vuln>
+</vuxml>

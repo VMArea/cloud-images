@@ -54,16 +54,10 @@ def fetch(url, dest, refresh=False):
 
 
 def check_eol(eol):
-    try:
-        with urllib.request.urlopen("https://endoflife.date/api/%s/%s.json" % (eol["product"], eol["cycle"]), timeout=20) as r:
-            d = json.load(r)
-    except Exception as e:
-        log("eol check skipped: %s" % e)
-        return
-    end = d.get("eol")
-    if isinstance(end, str) and end <= datetime.date.today().isoformat():
-        sys.exit("refusing to build: %s %s reached end of life on %s" % (eol["product"], eol["cycle"], end))
-    log("eol ok until %s" % end)
+    with open(os.path.join(ROOT, "automation", "eol.json")) as f:
+        end = json.load(f).get(eol["product"], {}).get(eol["cycle"])
+    if end and end <= datetime.date.today().isoformat():
+        log("warning: %s %s is deprecated, support ended on %s" % (eol["product"], eol["cycle"], end))
 
 
 def resolve_apps():
@@ -225,13 +219,17 @@ def main():
     ap.add_argument("--stop-after")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--ram", type=int)
+    ap.add_argument("--build-id", default=datetime.date.today().strftime("%Y%m%d"), help="date and number, for example 20261223.12")
+    ap.add_argument("--output", default=os.path.join(ROOT, "output"))
     a = ap.parse_args()
 
     with open(a.recipe) as f:
         r = yaml.safe_load(f)
     ident = "windows-" + r["version"]
     work = os.path.join(ROOT, "work", ident)
-    out_dir = os.path.join(ROOT, "output")
+    out_dir = a.output
+    if not re.fullmatch(r"\d{8}(\.\d{1,9})?", a.build_id):
+        sys.exit("the build id is not a date with an optional number")
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(ISO_CACHE, exist_ok=True)
     state_path = os.path.join(work, "state.json")
@@ -378,8 +376,7 @@ Unregister-ScheduledTask -TaskName vmarea-sysprep -Confirm:$false
         if os.path.exists(os.path.join(work, "screen.ppm")):
             ppm_to_png(os.path.join(work, "screen.ppm"), os.path.join(work, "screen.png"))
 
-    stamp = datetime.date.today().strftime("%Y%m%d")
-    name = "%s-%s" % (ident, stamp)
+    name = "%s-%s" % (ident, a.build_id)
     outq = os.path.join(out_dir, name + ".qcow2")
     log("compress")
     sh("qemu-img", "convert", "-c", "-O", "qcow2", "-W", "-m", "4", disk, outq)
@@ -387,7 +384,7 @@ Unregister-ScheduledTask -TaskName vmarea-sysprep -Confirm:$false
     with open(outq + ".sha256", "w") as f:
         f.write("%s  %s\n" % (digest, name + ".qcow2"))
     manifest = {
-        "name": ident, "date": stamp, "file": name + ".qcow2", "sha256": digest,
+        "name": ident, "date": a.build_id[:8], "build": a.build_id, "file": name + ".qcow2", "sha256": digest,
         "size_bytes": os.path.getsize(outq), "virtual_size_gb": r["disk_gb"],
         "source": {"file": r["source"]["file"], "url": r["source"]["url"], "sha256": sha256(win_iso), "edition": r["edition"]},
         "virtio_win": VIRTIO_VERSION, "cloudbase_init_msi_sha256": sha256(os.path.join(ISO_CACHE, "CloudbaseInitSetup_x64.msi")),

@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Hourly check: which images miss an update, how urgent is it, and what should be built now."""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import feeds, inventory, plan  # noqa: E402
+from lib.common import IMAGE_ID, URGENCY, eol_date, get_json, inputs_digest, load_json, public_names, recipes, write_json  # noqa: E402
+
+RUN_NAME = re.compile(r"Build (\S+) \((normal|critical|exploited)\)")
+
+
+def workflow_runs():
+    r = subprocess.run(["gh", "run", "list", "--repo", inventory.REPO, "--workflow", "build.yml", "--limit", "200", "--json", "displayTitle,status,conclusion,createdAt,updatedAt"],
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+def runs_for(image, runs, since):
+    out = {"active": None, "failures": 0, "last_failure": None}
+    for r in runs:
+        m = RUN_NAME.fullmatch(r["displayTitle"])
+        if not m or m.group(1) != image:
+            continue
+        if r["status"] != "completed":
+            if not out["active"] or URGENCY.index(m.group(2)) > URGENCY.index(out["active"]):
+                out["active"] = m.group(2)
+        elif r["conclusion"] not in ("success", "cancelled", "skipped") and (not since or r["createdAt"] > since):
+            out["failures"] += 1
+            out["last_failure"] = max(out["last_failure"] or "", r["updatedAt"])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--only", nargs="*", help="image ids, for example debian-13")
+    ap.add_argument("--private", metavar="DIR", help="check the images that are not published, against builds in DIR")
+    ap.add_argument("--state", help="result of the previous run, a file or an https address")
+    ap.add_argument("--runs", help="JSON file with build runs; default: ask GitHub, 'none' for no runs")
+    ap.add_argument("--out", default="watch.json")
+    ap.add_argument("--starts", help="write the builds to start to this file")
+    ap.add_argument("--limit", type=int, default=6, help="most builds to start in one run")
+    ap.add_argument("--paused", action="store_true")
+    a = ap.parse_args()
+
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    cfg, fetch, public = feeds.config(), feeds.Fetcher(), public_names()
+    previous = {}
+    if a.state:
+        try:
+            previous = get_json(a.state) if a.state.startswith("https://") else load_json(a.state, {})
+        except Exception as e:
+            print(f"no previous result ({e})", file=sys.stderr)
+    builds = inventory.local(a.private) if a.private else inventory.github()
+    runs = [] if a.private or a.runs == "none" else load_json(a.runs) if a.runs else workflow_runs()
+
+    decisions = []
+    for image, spec in recipes().items():
+        if (spec["name"] in public) == bool(a.private) or (a.only and image not in a.only):
+            continue
+        if not IMAGE_ID.fullmatch(image):
+            sys.exit(f"unusable image id {image!r}")
+        prev = previous.get("images", {}).get(image)
+        build = inventory.current(builds.get(image, []))
+        published, updates, errors = None, None, []
+        if build:
+            manifest = inventory.asset(build, ".json")
+            if manifest:
+                published = {"build_date": manifest["build_date"], "inputs_sha256": manifest.get("inputs_sha256")}
+                try:
+                    updates, errors = feeds.inspect(spec, manifest["packages"], manifest["build_date"][:10], cfg, fetch)
+                    plan.with_first_seen(updates, prev, now)
+                except RuntimeError as e:
+                    errors = [str(e)]
+        end = eol_date(spec)
+        deprecated = bool(spec.get("deprecated")) or bool(end and end <= now.date().isoformat())
+        d = plan.decide(image, now, published, updates, errors, prev, runs_for(image, runs, published and published["build_date"]), inputs_digest(spec), deprecated)
+        d["recipe"], d["build"] = spec["recipe"], build and build["build"]
+        decisions.append(d)
+        print(f"{image:20} {d['action']:8} {d['urgency']:10} {len(d['updates']):4} open  {d['reason']}", flush=True)
+        for e in errors:
+            print(f"{'':20} feed problem: {e}", file=sys.stderr)
+
+    starts = plan.choose(decisions, a.limit, a.paused)
+    write_json(a.out, {"checked_at": plan.stamp(now), "paused": a.paused, "images": {d["image"]: d for d in decisions}})
+    if a.starts:
+        write_json(a.starts, [{k: d[k] for k in ("image", "urgency", "reason", "recipe")} for d in starts])
+    print(f"{len(decisions)} checked, {len(starts)} to build" + (", paused" if a.paused else ""))
+    if decisions and all(not d["checked"] for d in decisions if d["build"]) and any(d["build"] for d in decisions):
+        sys.exit("no package list could be read for any image")
+
+
+if __name__ == "__main__":
+    main()

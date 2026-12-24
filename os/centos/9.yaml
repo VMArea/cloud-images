@@ -2,7 +2,7 @@ name: centos-stream
 version: "9"
 arch: amd64
 package_manager: dnf
-first_boot_update: security
+first_boot_update: full
 selinux_relabel: true
 source:
   url: https://cloud.centos.org/centos/9-stream/x86_64/images/CentOS-Stream-GenericCloud-9-latest.x86_64.qcow2

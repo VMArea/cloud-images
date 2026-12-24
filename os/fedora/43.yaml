@@ -17,3 +17,4 @@ signature:
 eol:
   product: fedora
   cycle: "43"
+deprecated: true # support ended on 2026-12-02

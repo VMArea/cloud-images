@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Decides whether a finished build may be released. Any block stops it; exit code 1."""
+import argparse
+import hashlib
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import feeds, inventory  # noqa: E402
+from lib.common import TAG, load_json, public_names, recipes, write_json  # noqa: E402
+
+SUFFIXES = (".qcow2", ".json", ".test.json", ".spdx.json", ".vulns.json", ".vulns-summary.json")
+MAX_BYTES = 2 * 1024 ** 3
+MAX_AGE_DAYS = 2
+# These systems split and merge packages all the time.
+MAY_VANISH = {"arch": 10, "fedora": 5}
+REQUIRED = {"cloud-init", "openssh-server", "openssh", "qemu-guest-agent"}
+
+
+def family(name):
+    """libicu76 and libicu78, or two kernel versions, are the same thing for the comparison."""
+    return re.sub(r"\d[\d.]*(\+[a-z0-9]+)?", "#", name)
+
+
+def compare_packages(name, new, old):
+    a, b = {p["name"]: p["version"] for p in new}, {p["name"]: p["version"] for p in old}
+    gone = sorted(n for n in b if n not in a)
+    lost = [n for n in gone if family(n) not in {family(x) for x in a}]
+    blocks = []
+    if len(lost) > MAY_VANISH.get(name, 0):
+        blocks.append("packages vanished: " + ", ".join(lost[:10]))
+    elif set(lost) & REQUIRED:
+        blocks.append("a needed package vanished: " + ", ".join(sorted(set(lost) & REQUIRED)))
+    lines = [f"+ {n} {a[n]}" for n in sorted(a) if n not in b]
+    lines += [f"- {n} {b[n]}" for n in gone]
+    lines += [f"~ {n} {b[n]} -> {a[n]}" for n in sorted(a) if n in b and a[n] != b[n]]
+    return blocks, lines
+
+
+def compare_facts(new, old):
+    out = []
+    for kind, label in (("users", "users"), ("sudoers", "sudo rules"), ("ports", "open ports"), ("services", "services that start by themselves"),
+                        ("privileged", "files with special rights"), ("capabilities", "files with capabilities")):
+        def names(facts):
+            items = facts.get(kind, [])
+            return {i if kind != "users" or i.endswith(":0") else i.split(":")[0] for i in items}
+        added = sorted(names(new) - names(old))
+        if added:
+            out.append(f"new {label}: " + ", ".join(added[:10]))
+    return out
+
+
+def compare_size(new, old):
+    change = (new - old) / old
+    return [f"size changed by {change:+.0%}"] if abs(change) > 0.25 else []
+
+
+def check(manifest, test, digest, size, updates, previous, previous_test):
+    """Returns (blocks no person may skip, blocks a person may accept, notes, change lines)."""
+    hard, soft, notes, lines = [], [], [], []
+    if digest != manifest["sha256"]:
+        hard.append("the image does not match its manifest")
+    if test.get("result") != "pass" or not test.get("checks") or not all(test["checks"].values()):
+        hard.append("the boot test did not pass")
+    if test.get("image_sha256") != digest:
+        hard.append("the boot test belongs to another image")
+    if manifest.get("pending_updates_after_build") not in (0, None):
+        hard.append("updates were still waiting after the build")
+    for level in ("exploited", "critical"):
+        open_now = sorted({u["package"] for u in updates or [] if u["urgency"] == level})
+        if open_now:
+            hard.append(f"a fix for an {level} hole exists but is not in the image: " + ", ".join(open_now[:10]) if level == "exploited"
+                        else "a critical fix exists but is not in the image: " + ", ".join(open_now[:10]))
+    if updates is None:
+        notes.append("the package lists could not be read again; the build itself found no waiting updates")
+    if size >= MAX_BYTES:
+        hard.append("the image is larger than the 2 GiB limit for release files")
+    elif size > MAX_BYTES * 0.9:
+        notes.append(f"the image uses {size / MAX_BYTES:.0%} of the 2 GiB limit for release files")
+    if previous:
+        blocks, lines = compare_packages(manifest["name"], manifest["packages"], previous["packages"])
+        soft += blocks + compare_size(size, previous["size_bytes"])
+        if previous_test and previous_test.get("facts"):
+            soft += compare_facts(test.get("facts") or {}, previous_test["facts"])
+        elif test.get("facts"):
+            notes.append("the previous build has no system facts to compare with")
+    else:
+        notes.append("no previous build to compare with")
+    return hard, soft, notes, lines
+
+
+def sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("dir", help="folder with the files of one build")
+    ap.add_argument("tag", help="for example debian-13-20261223.12")
+    ap.add_argument("--private", metavar="DIR", help="compare with builds in DIR and allow systems that are not published")
+    ap.add_argument("--accept-changes", action="store_true", help="a person looked at the comparison and accepts it")
+    ap.add_argument("--commit", help="the build must come from this commit")
+    a = ap.parse_args()
+    m = TAG.fullmatch(a.tag)
+    if not m:
+        sys.exit(f"{a.tag!r} is not a build name")
+    spec = recipes().get(m["id"]) or sys.exit(f"no recipe for {m['id']}")
+    if not a.private and spec["name"] not in public_names():
+        sys.exit(f"{spec['name']} may not be published")
+    allowed = {a.tag + s for s in SUFFIXES}
+    extra = [f for f in os.listdir(a.dir) if f not in allowed or not os.path.isfile(os.path.join(a.dir, f)) or os.path.islink(os.path.join(a.dir, f))]
+    if extra:
+        sys.exit(f"unexpected files: {extra[:5]}")
+    base = os.path.join(a.dir, a.tag)
+    manifest, test = load_json(base + ".json") or sys.exit("no manifest"), load_json(base + ".test.json") or sys.exit("no test result")
+    if (manifest["name"], manifest["version"], manifest["file"], manifest["build"]) != (spec["name"], spec["version"], a.tag + ".qcow2", m["build"]):
+        sys.exit("the manifest describes another build")
+    if a.commit and manifest.get("commit") != a.commit:
+        sys.exit("the build comes from another commit")
+
+    builds = (inventory.local(a.private) if a.private else inventory.github()).get(m["id"], [])
+    if any(b["tag"] == a.tag for b in builds):
+        sys.exit(f"{a.tag} is already released")
+    before = inventory.current(builds)
+    if before and inventory.order(before["build"]) > inventory.order(m["build"]):
+        sys.exit(f"a newer build is already released: {before['tag']}")
+    try:
+        updates, errors = feeds.inspect(spec, manifest["packages"], manifest["build_date"][:10], feeds.config(), feeds.Fetcher())
+    except RuntimeError as e:
+        updates, errors = None, [str(e)]
+    digest, size = sha256(base + ".qcow2"), os.path.getsize(base + ".qcow2")
+    hard, soft, notes, lines = check(manifest, test, digest, size, updates, before and inventory.asset(before, ".json"), before and inventory.asset(before, ".test.json"))
+    notes += [f"feed problem: {e}" for e in errors]
+    blocks = hard + ([] if a.accept_changes else soft)
+    if a.accept_changes and soft:
+        notes.append("accepted by a person: " + "; ".join(soft))
+    write_json(base + ".gate.json", {"result": "stop" if blocks else "pass", "blocks": blocks, "notes": notes, "compared_with": before and before["tag"],
+                                     "open_updates": len(updates or [])})
+    with open(base + ".changes.txt", "w") as f:
+        f.write(f"{a.tag}\n" + (f"Compared with {before['tag']} ({before['build']})\n\n" if before else "No previous build to compare with.\n") + "".join(l + "\n" for l in lines))
+    for n in notes:
+        print(f"note: {n}")
+    for b in blocks:
+        print(f"stop: {b}")
+    print("pass" if not blocks else f"{len(blocks)} reason(s) to stop")
+    return 1 if blocks else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

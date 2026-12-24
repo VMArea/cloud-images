@@ -24,6 +24,7 @@ Set-Content -Path 'C:\Windows\Setup\Scripts\SetupComplete.cmd' -Value $sc -Encod
 New-Item -ItemType Directory -Force 'C:\ProgramData\VMArea' | Out-Null
 $readme = 'These files let the control panel set your password, hostname and network, and run startup scripts. Removing or changing them can stop those features working. We cannot support servers where they were changed. Files: C:\Program Files\Cloudbase Solutions\Cloudbase-Init\conf\ (configuration), QEMU guest agent service, VirtIO drivers.'
 [IO.File]::WriteAllText('C:\ProgramData\VMArea\README.txt', $readme + "`r`n", (New-Object Text.UTF8Encoding($false)))
+Copy-Item "${root}scripts\evaluation.ps1" 'C:\ProgramData\VMArea\evaluation.ps1' -Force
 New-Item -ItemType Directory -Force "$cb\LocalScripts" | Out-Null
 Copy-Item "${root}scripts\baseline.ps1" "$cb\LocalScripts\vmarea-baseline.ps1" -Force
 Copy-Item "${root}scripts\hostname.ps1" "$cb\LocalScripts\vmarea-hostname.ps1" -Force

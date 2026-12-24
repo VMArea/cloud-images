@@ -1,0 +1,69 @@
+{
+ "linux": {
+  "CVE-2024-57904": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "6.12.10-1"
+    }
+   }
+  },
+  "CVE-2024-57905": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "6.12.10-1"
+    }
+   }
+  },
+  "CVE-2026-143053": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "6.12.122-1"
+    }
+   }
+  },
+  "CVE-2026-143094": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "6.12.122-1"
+    }
+   }
+  },
+  "CVE-2026-52910": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "6.12.94-1"
+    }
+   }
+  }
+ },
+ "sudo": {
+  "CVE-2026-82474": {
+   "releases": {
+    "trixie": {
+     "status": "open"
+    }
+   }
+  },
+  "CVE-2026-96512": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "1.9.16p2-3+deb13u5"
+    }
+   }
+  },
+  "TEMP-0000000-E665C4": {
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "1.9.16p2-3+deb13u8"
+    }
+   }
+  }
+ }
+}

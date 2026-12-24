@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Keeps one open issue per problem: opens it, updates it when the text changes, closes it when all is well.
+#   notice <title> true|false <text>
+set -euo pipefail
+title=${1:?title} ok=${2:?true or false} text=${3:-}
+number=$(gh issue list --state open --limit 200 --json number,title,author |
+  jq -r --arg t "$title" '[.[] | select(.title == $t and .author.is_bot)][0].number // empty')
+if [ "$ok" = true ]; then
+  [ -z "$number" ] || gh issue close "$number" --comment "Solved."
+elif [ -z "$number" ]; then
+  gh issue create --title "$title" --body "$text"
+elif [ "$(gh issue view "$number" --json body --jq .body)" != "$text" ]; then
+  gh issue edit "$number" --body "$text"
+fi

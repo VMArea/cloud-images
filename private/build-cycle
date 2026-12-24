@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""One round of a private builder: builds the images that are not published (Ubuntu and Windows) when they
+need it, with the same scripts and the same urgency rules as the public pipeline. GitHub cannot send it work."""
+import argparse
+import datetime as dt
+import fcntl
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [os.path.join(ROOT, "automation"), os.path.join(ROOT, "windows", "lib")]
+sys.dont_write_bytecode = True
+import yaml  # noqa: E402
+
+from lib import feeds, inventory, plan  # noqa: E402
+from lib.common import URGENCY, load_json, write_json  # noqa: E402
+
+KEEP, DAYS = 3, 30
+
+
+def run(*cmd, log=None, **kw):
+    if log:
+        with open(log, "ab") as f:
+            return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT, **kw).returncode
+    return subprocess.run(cmd, cwd=ROOT, **kw).returncode
+
+
+def notify(subject, body):
+    print(f"{subject}\n{body}", flush=True)
+    cmd = os.environ.get("NOTIFY_CMD")
+    if cmd and subprocess.run([cmd, subject], input=body, text=True).returncode:
+        print("the message could not be sent", file=sys.stderr)
+
+
+def windows_state(recipe, build, listed, newest):
+    """Which update is newest in Microsoft's catalogue, and is it in our image?"""
+    image = "windows-" + recipe["version"]
+    if not build:
+        return {"image": image, "urgency": "normal", "reason": "no build yet"}
+    manifest = inventory.asset(build, ".json")
+    have = {u["role"]: u["kb"] for u in manifest.get("updates") or []}
+    built, today = dt.datetime.strptime(manifest["date"], "%Y%m%d").date(), dt.date.today()
+
+    def missing(row):
+        """The catalogue can list an update a day late. An older one was left out by the build on purpose."""
+        return row["date"] >= built or (row["date"] >= built - dt.timedelta(days=1) and today > built)
+
+    new = {role: row for role, row in newest.items() if row and have.get(role) != row["kb"] and missing(row)}
+    if new:
+        since = built.isoformat()
+        holes = sorted(c for c, v in listed.items() if v["vendorProject"] == "Microsoft" and "windows" in v["product"].lower() and v["dateAdded"] >= since)
+        return {"image": image, "urgency": "exploited" if holes else "critical", "reason": ", ".join(r["kb"] for r in new.values()) + (" (" + " ".join(holes[:3]) + ")" if holes else "")}
+    if today - built >= plan.MONTHLY:
+        return {"image": image, "urgency": "normal", "reason": "monthly rebuild"}
+    return None
+
+
+def windows_due(store):
+    import catalog
+    listed = feeds.exploited(feeds.config(), feeds.Fetcher())
+    builds, out = inventory.local(store), []
+    for fn in sorted(os.listdir(os.path.join(ROOT, "windows", "os"))):
+        path = os.path.join("windows", "os", fn)
+        with open(os.path.join(ROOT, path)) as f:
+            recipe = yaml.safe_load(f)
+        newest = {role: catalog.pick(s["query"], s["title"]) for role, s in recipe.get("updates", {}).items() if not s.get("optional")}
+        d = windows_state(recipe, inventory.current(builds.get("windows-" + recipe["version"], [])), listed, newest)
+        if d:
+            out.append({**d, "recipe": path})
+    return out
+
+
+def waits(failed, now):
+    return bool(failed) and now - plan.parse(failed["at"]) < plan.backoff(failed["count"])
+
+
+def make(item, store, work, now):
+    """Builds, tests, checks and signs one image. Returns the failed step, or None."""
+    build = now.strftime("%Y%m%d.%H%M")
+    tag, out = f"{item['image']}-{build}", os.path.join(work, "out")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    log = os.path.join(work, tag + ".log")
+    image, report = os.path.join(out, tag + ".qcow2"), os.path.join(out, tag + ".test.json")
+    windows = item["image"].startswith("windows-")
+    if windows:
+        if run("windows/build", item["recipe"], "--build-id", build, "--output", out, log=log):
+            return "build", log
+        code = run("windows/test", image, log=log)
+        write_json(report, {"result": "fail" if code else "pass", "tested_at": plan.stamp(dt.datetime.now(dt.timezone.utc))})
+        os.unlink(os.path.join(out, tag + ".secrets.json"))
+        if code:
+            return "boot test", log
+    else:
+        if run("./build", item["recipe"], "--build-id", build, "--output", out, "--cache", os.path.join(work, "cache"), log=log):
+            return "build", log
+        if run("./test", image, "--report", report, log=log) and run("./test", image, "--report", report, log=log):
+            return "boot test", log
+        if run("publish/sbom", image, log=log):
+            return "software list", log
+    if os.path.exists(image + ".sha256"):
+        os.unlink(image + ".sha256")
+    if not windows and run("automation/gate", out, tag, "--private", store, log=log):
+        return "release checks", log
+    if run("publish/sign", "--key", os.environ["SIGNING_KEY"], out, log=log):
+        return "signing", log
+    place(out, store, item["image"], tag)
+    return None, log
+
+
+def place(out, store, image, tag):
+    os.makedirs(os.path.join(store, "current"), exist_ok=True)
+    tmp = os.path.join(store, f".{tag}.part")
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.copytree(out, tmp)
+    os.rename(tmp, os.path.join(store, tag))
+    link = os.path.join(store, "current", image)
+    if os.path.lexists(link + ".new"):
+        os.unlink(link + ".new")
+    os.symlink(os.path.join("..", tag), link + ".new")
+    os.replace(link + ".new", link)
+
+
+def tidy(store, today):
+    """Keeps the newest builds of every image and everything younger than a month."""
+    for builds in inventory.local(store).values():
+        for b in [b for b in builds if not b["withdrawn"]][KEEP:]:
+            if (today - dt.datetime.strptime(b["build"][:8], "%Y%m%d").date()).days > DAYS:
+                shutil.rmtree(os.path.join(store, b["tag"]))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dry-run", action="store_true", help="only show what would be built")
+    ap.add_argument("--no-windows", action="store_true")
+    ap.add_argument("--no-ubuntu", action="store_true")
+    ap.add_argument("--only", help="look at one Ubuntu image, for example ubuntu-24.04")
+    a = ap.parse_args()
+    store, work = os.environ["STORE_DIR"], os.environ["WORK_DIR"]
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(store, exist_ok=True)
+    lock = open(os.path.join(work, "lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("a round is still running")
+        return 0
+    if os.path.exists(os.path.join(work, "PAUSED")):
+        print("paused")
+        return 0
+    if not a.dry_run and not os.path.isfile(os.environ.get("SIGNING_KEY", "")):
+        sys.exit("SIGNING_KEY is not a file. Create the key by hand, see docs/private-builder.md")
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    due, problems = [], []
+    if not a.no_ubuntu:
+        state, starts = os.path.join(work, "watch.json"), os.path.join(work, "starts.json")
+        if run("automation/watch", "--private", store, "--state", state, "--out", state, "--starts", starts, "--limit", "99", *(["--only", a.only] if a.only else [])):
+            problems.append("the check of the Ubuntu images failed")
+        else:
+            due += load_json(starts, [])
+    if not a.no_windows:
+        try:
+            due += windows_due(store)
+        except Exception as e:
+            problems.append(f"the check of the Windows images failed: {type(e).__name__}: {e}")
+    due.sort(key=lambda d: -URGENCY.index(d["urgency"]))
+    failed_path = os.path.join(work, "failed.json")
+    failed = load_json(failed_path, {})
+    for d in due:
+        print(f"due: {d['image']} ({d['urgency']}): {d['reason']}", flush=True)
+    if a.dry_run:
+        print("\n".join(problems))
+        return 1 if problems else 0
+    for d in due:
+        start = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        if waits(failed.get(d["image"]), start):
+            continue
+        step, log = make(d, store, work, start)
+        if step:
+            failed[d["image"]] = {"count": failed.get(d["image"], {}).get("count", 0) + 1, "at": plan.stamp(start)}
+            with open(log, errors="replace") as f:
+                tail = "".join(f.readlines()[-25:])
+            notify(f"[cloud-images] {d['image']} stopped at: {step}", f"Urgency: {d['urgency']}\nReason: {d['reason']}\nThe previous image stays in use.\nLog: {log}\n\n{tail}")
+        else:
+            failed.pop(d["image"], None)
+            notify(f"[cloud-images] {d['image']} is ready", f"Urgency: {d['urgency']}\nReason: {d['reason']}")
+        write_json(failed_path, failed)
+    if problems and dt.datetime.now().hour != load_json(os.path.join(work, "told.json"), {}).get("hour"):
+        write_json(os.path.join(work, "told.json"), {"hour": dt.datetime.now().hour})
+        notify("[cloud-images] the private check has a problem", "\n".join(problems))
+    tidy(store, now.date())
+    write_json(os.path.join(work, "last-round.json"), {"finished_at": plan.stamp(dt.datetime.now(dt.timezone.utc)), "problems": problems})
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

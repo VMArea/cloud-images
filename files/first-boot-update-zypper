@@ -1,7 +1,9 @@
 #!/bin/sh
 # Managed by VMArea. See /etc/vmarea/README.txt
 . /etc/vmarea/image.conf
-LOG=/var/log/vmarea-first-boot-update.log
+NAME=first-boot-update
+[ "$1" = daily ] && NAME=daily-update
+LOG=/var/log/vmarea-$NAME.log
 exec >>"$LOG" 2>&1
 retry() {
     n=0
@@ -18,4 +20,5 @@ esac
 rc=$?
 case $rc in 102|103) rc=0 ;; esac
 mkdir -p /var/lib/vmarea
-echo "$FIRST_BOOT_UPDATE $rc $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /var/lib/vmarea/first-boot-update
+echo "$FIRST_BOOT_UPDATE $rc $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "/var/lib/vmarea/$NAME"
+[ "$NAME" = first-boot-update ] || exit $rc
