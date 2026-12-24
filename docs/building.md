@@ -43,6 +43,7 @@ See [TESTING.md](TESTING.md) for what the tests check.
 
 ## Notes
 
+- `packages` in an RPM recipe (`package_manager: dnf`) lists extra packages to install, for example `lvm2` in AlmaLinux 10, whose base image stopped including it.
 - FreeBSD (`package_manager: pkg`) is built by `build-bsd`: the official BASIC-CLOUDINIT image is booted once with a build seed, customised over SSH (cloud-init and qemu-guest-agent from pkg, sshd root and password login, UTC), then cleaned and shut down. It runs cloud-init in place of nuageinit so `password`, `chpasswd` and network-config v1 apply. cloud-init renames the matched NIC to `eth0`, as on Linux. The first-boot update runs `freebsd-update fetch install` and `pkg upgrade`.
 
 - CentOS Stream publishes no security information in its package repositories, so its first-boot update is `full`.

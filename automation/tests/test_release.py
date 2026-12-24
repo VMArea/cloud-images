@@ -56,6 +56,30 @@ class Gate(unittest.TestCase):
         self.assertFalse(self.run_(packages={"cloud-init": "1"}, name="arch")[1])
         self.assertTrue(self.run_(packages={"openssl": "1"}, name="arch")[1])
 
+    def test_accepted_package(self):
+        old = [{"name": n, "version": "1"} for n in ("bluez", "sudo", "cloud-init")]
+        man = {"name": "centos-stream", "sha256": "d", "packages": [{"name": "sudo", "version": "1"}, {"name": "cloud-init", "version": "1"}]}
+        test = {"result": "pass", "checks": {"boot": True}, "image_sha256": "d"}
+
+        def soft(accept, gone=()):
+            new = {**man, "packages": [p for p in man["packages"] if p["name"] not in gone]}
+            return gate.check(new, test, "d", 100, [], {"packages": old, "size_bytes": 100}, None, accept)[1:3]
+        self.assertEqual(soft({})[0], ["packages vanished: bluez"])
+        self.assertEqual(soft({"bluez": "why"}), ([], ["no longer included: bluez (why)"]))
+        self.assertEqual(soft({"bluez": "why"}, ["sudo"])[0], ["packages vanished: sudo"])
+        self.assertEqual(soft({"bluez": "why", "cloud-init": "no"}, ["cloud-init"])[0], ["packages vanished: cloud-init"])
+
+    def test_accepted_list(self):
+        with open(os.path.join(ROOT, "automation", "accepted.yaml")) as f:
+            entries = common.yaml.safe_load(f)
+        self.assertLessEqual(set(entries), set(common.recipes()))
+        for image, packages in entries.items():
+            with self.subTest(image):
+                self.assertFalse(set(packages) & gate.REQUIRED)
+                self.assertTrue(all(isinstance(r, str) and len(r) > 10 for r in packages.values()))
+        self.assertNotIn("lvm2", common.accepted("almalinux-10"))
+        self.assertEqual(common.accepted("debian-13"), {})
+
     def test_new_kernel_name_is_no_vanished_package(self):
         blocks, _ = gate.compare_packages("debian", [{"name": "linux-image-6.12.122+deb13-cloud-amd64", "version": "2"}], [{"name": "linux-image-6.12.113+deb13-cloud-amd64", "version": "1"}])
         self.assertEqual(blocks, [])

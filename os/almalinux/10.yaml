@@ -2,6 +2,7 @@ name: almalinux
 version: "10"
 arch: amd64
 package_manager: dnf
+packages: [lvm2]
 first_boot_update: security
 selinux_relabel: true
 source:

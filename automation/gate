@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import feeds, inventory  # noqa: E402
-from lib.common import TAG, load_json, public_names, recipes, write_json  # noqa: E402
+from lib.common import TAG, accepted, load_json, public_names, recipes, write_json  # noqa: E402
 
 SUFFIXES = (".qcow2", ".json", ".test.json", ".spdx.json", ".vulns.json", ".vulns-summary.json")
 MAX_BYTES = 2 * 1024 ** 3
@@ -23,10 +23,10 @@ def family(name):
     return re.sub(r"\d[\d.]*(\+[a-z0-9]+)?", "#", name)
 
 
-def compare_packages(name, new, old):
+def compare_packages(name, new, old, accept=()):
     a, b = {p["name"]: p["version"] for p in new}, {p["name"]: p["version"] for p in old}
     gone = sorted(n for n in b if n not in a)
-    lost = [n for n in gone if family(n) not in {family(x) for x in a}]
+    lost = [n for n in gone if family(n) not in {family(x) for x in a} and (n not in accept or n in REQUIRED)]
     blocks = []
     if len(lost) > MAY_VANISH.get(name, 0):
         blocks.append("packages vanished: " + ", ".join(lost[:10]))
@@ -56,7 +56,7 @@ def compare_size(new, old):
     return [f"size changed by {change:+.0%}"] if abs(change) > 0.25 else []
 
 
-def check(manifest, test, digest, size, updates, previous, previous_test):
+def check(manifest, test, digest, size, updates, previous, previous_test, accept=None):
     """Returns (blocks no person may skip, blocks a person may accept, notes, change lines)."""
     hard, soft, notes, lines = [], [], [], []
     if digest != manifest["sha256"]:
@@ -79,7 +79,9 @@ def check(manifest, test, digest, size, updates, previous, previous_test):
     elif size > MAX_BYTES * 0.9:
         notes.append(f"the image uses {size / MAX_BYTES:.0%} of the 2 GiB limit for release files")
     if previous:
-        blocks, lines = compare_packages(manifest["name"], manifest["packages"], previous["packages"])
+        blocks, lines = compare_packages(manifest["name"], manifest["packages"], previous["packages"], accept or {})
+        present = {p["name"] for p in manifest["packages"]}
+        notes += [f"no longer included: {p['name']} ({accept[p['name']]})" for p in previous["packages"] if p["name"] in (accept or {}) and p["name"] not in present]
         soft += blocks + compare_size(size, previous["size_bytes"])
         if previous_test and previous_test.get("facts"):
             soft += compare_facts(test.get("facts") or {}, previous_test["facts"])
@@ -131,7 +133,8 @@ def main():
     except RuntimeError as e:
         updates, errors = None, [str(e)]
     digest, size = sha256(base + ".qcow2"), os.path.getsize(base + ".qcow2")
-    hard, soft, notes, lines = check(manifest, test, digest, size, updates, before and inventory.asset(before, ".json"), before and inventory.asset(before, ".test.json"))
+    hard, soft, notes, lines = check(manifest, test, digest, size, updates, before and inventory.asset(before, ".json"), before and inventory.asset(before, ".test.json"),
+                                     accepted(m["id"]))
     notes += [f"feed problem: {e}" for e in errors]
     blocks = hard + ([] if a.accept_changes else soft)
     if a.accept_changes and soft:

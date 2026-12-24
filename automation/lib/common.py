@@ -75,6 +75,12 @@ def public_names():
         return {l.strip() for l in f if l.strip() and not l.startswith("#")}
 
 
+def accepted(image):
+    """Packages of this image that may vanish, with the reason."""
+    with open(os.path.join(AUTO, "accepted.yaml")) as f:
+        return (yaml.safe_load(f) or {}).get(image, {})
+
+
 def inputs_digest(spec):
     """Fingerprint of everything of ours that goes into an image."""
     files = ["build", spec["recipe"]]

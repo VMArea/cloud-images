@@ -1,0 +1,21 @@
+# Packages that may be missing compared with the previous build, per image, with the reason.
+# The release check still stops for every other package. Entries never cover the packages it calls needed.
+rocky-9:
+  dmidecode: only came along with flashrom; cloud-init reads the same data from /sys/class/dmi
+  flashrom: only came along with fwupd-plugin-flashrom
+  fwupd-plugin-flashrom: replaced by fwupd 2.1.4 and newer (Obsoletes)
+  protobuf-c: only needed by fwupd before 2.1
+  rsyslog-logrotate: replaced by rsyslog 8.2604 (Obsoletes), which now holds /etc/logrotate.d/rsyslog itself
+rocky-10:
+  dmidecode: only came along with flashrom; cloud-init reads the same data from /sys/class/dmi
+  flashrom: only came along with fwupd-plugin-flashrom
+  fwupd-plugin-flashrom: replaced by fwupd 2.1.4 and newer (Obsoletes)
+  protobuf-c: only needed by fwupd before 2.1
+  sudo-python-plugin: optional sudo plugin, no longer recommended by sudo since 10.3; sudo itself is unchanged
+almalinux-9:
+  protobuf-c: only needed by fwupd before 2.1
+  rsyslog-logrotate: replaced by rsyslog 8.2604 (Obsoletes), which now holds /etc/logrotate.d/rsyslog itself
+almalinux-10:
+  protobuf-c: only needed by fwupd before 2.1
+centos-stream-9:
+  bluez: Bluetooth tools, only suggested and no longer recommended by fwupd 2.1.9

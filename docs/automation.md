@@ -38,6 +38,8 @@
 
 A person can accept only the last group: start **Build** by hand with "I looked at the comparison". The release notes then say so. There is no way to skip the others.
 
+When a vendor drops or merges a package for good, add it with the reason to `automation/accepted.yaml`, for that image only. Every other missing package still stops the build. The release notes name what is gone.
+
 The vulnerability scan is published with each image. Holes without a fix are listed there and do not stop a release.
 
 ## Pause

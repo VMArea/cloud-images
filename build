@@ -207,6 +207,7 @@ def customize_args(spec):
     elif pm == "dnf":
         rhel = spec["name"] in ("almalinux", "rocky", "centos-stream")
         extra = "wget nano vim-minimal ca-certificates unzip bash-completion glibc-langpack-en" + ("" if rhel else " htop")
+        extra = " ".join([extra, *spec.get("packages", [])])
         a.extend(["--upload", f"{ROOT}/files/set-kernel-cmdline:/tmp/set-kernel-cmdline"])
         a.extend(["--upload", f"{ROOT}/files/remove-old-kernels:/tmp/remove-old-kernels"])
         run("sh /tmp/set-kernel-cmdline")
