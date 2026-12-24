@@ -1,0 +1,11 @@
+#!/bin/sh
+if [ ! -s /var/lib/vmarea/wg-easy.address ]; then
+  echo "wg-easy is still being set up. Check: systemctl status vmarea-wg-easy"
+  exit 0
+fi
+was=$(cat /var/lib/vmarea/wg-easy.address)
+now=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+echo "wg-easy is ready. Sign-in details: /root/vmarea-starter.txt"
+if [ -n "$now" ] && [ "$now" != "$was" ]; then
+  echo "The server address changed from $was to $now: set the new Host in the wg-easy admin page."
+fi

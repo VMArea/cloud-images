@@ -1,0 +1,17 @@
+[Unit]
+Description=First boot setup of wg-easy
+Requires=docker.service
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=!/var/lib/vmarea/wg-easy.done
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vmarea-wg-easy-first-boot
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

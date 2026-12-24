@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni wg-easy.internal
+	fallback_sni wg-easy.internal
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://:51821 {
+	tls /tls/cert.pem /tls/key.pem
+	reverse_proxy wg-easy:51821
+}

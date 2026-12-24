@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "Docker is ready. Try: docker run --rm hello-world (next steps: /root/vmarea-starter.txt)"

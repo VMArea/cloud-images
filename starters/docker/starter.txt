@@ -1,0 +1,9 @@
+Docker Engine with buildx and the compose plugin is installed and starts with the server.
+
+Try it:              docker run --rm hello-world
+Start your app:      docker compose up -d   (in the folder with your compose.yml)
+Container logs:      at most 3 files of 10 MB each per container (/etc/docker/daemon.json)
+Updates:             apt update && apt upgrade
+
+Ports that containers publish are reachable only if this server's firewall allows them.
+Docs: https://docs.docker.com/engine/

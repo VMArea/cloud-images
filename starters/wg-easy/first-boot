@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# First boot of a server made from the wg-easy image: makes its own password and certificate, sets up wg-easy and writes the sign-in details.
+set -euo pipefail
+umask 077
+root=${STARTER_ROOT:-}
+dir=$root/opt/wg-easy
+state=$root/var/lib/vmarea
+note=$root/root/vmarea-starter.txt
+compose() { docker compose --project-directory "$dir" --env-file "$dir/images.env" "$@"; }
+
+[ ! -e "$state/wg-easy.done" ] || exit 0
+address=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+[ -n "$address" ] || { echo "no IPv4 address yet" >&2; exit 1; }
+
+install -d -m 0700 "$state" "$dir/tls"
+# Kept across retries: wg-easy takes the password only on its first successful start.
+[ -s "$state/wg-easy.password" ] || openssl rand -hex 16 >"$state/wg-easy.password"
+password=$(cat "$state/wg-easy.password")
+if [ ! -s "$dir/tls/cert.pem" ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+    -subj "/CN=$address" -addext "subjectAltName=IP:$address,DNS:wg-easy.internal" \
+    -keyout "$dir/tls/key.pem" -out "$dir/tls/cert.pem" 2>/dev/null
+fi
+fingerprint=$(openssl x509 -in "$dir/tls/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)
+
+printf 'INIT_ENABLED=true\nINIT_USERNAME=admin\nINIT_PASSWORD=%s\nINIT_HOST=%s\nINIT_PORT=51820\n' "$password" "$address" >"$dir/init.env"
+# Three good answers in a row, because wg-easy answers for a moment even when its interface then fails.
+wait_ready() {
+  local good=0
+  for _ in $(seq 1 "${STARTER_TRIES:-90}"); do
+    if curl -fsk -o /dev/null --max-time 5 https://127.0.0.1:51821/login && compose exec -T wg-easy wg show interfaces 2>/dev/null | grep -qw wg0; then
+      good=$((good + 1))
+      [ "$good" -lt 3 ] || return 0
+    else
+      good=0
+    fi
+    sleep 2
+  done
+  echo "wg-easy did not start" >&2
+  return 1
+}
+compose up -d
+wait_ready
+rm -f "$dir/init.env"
+compose up -d
+wait_ready
+
+cat >"$note" <<NOTE
+wg-easy (WireGuard VPN with a web page to add your devices)
+
+Web page:     https://$address:51821
+User:         admin
+Password:     $password
+
+The certificate is made by this server, so the browser warns once. Accept it only if its
+SHA-256 fingerprint is:
+$fingerprint
+
+Next steps:
+  1. Sign in, change the password and turn on two-factor sign-in. Then delete this file.
+  2. Add a client and scan its QR code with the WireGuard app.
+  3. New address for this server: change Host on the admin page, then download the clients again.
+
+Forgot the password:  cd /opt/wg-easy && docker compose --env-file images.env exec -it wg-easy cli db:admin:reset
+Project and source:   https://github.com/wg-easy/wg-easy (AGPL-3.0)
+Docs:                 https://wg-easy.github.io/wg-easy/latest/
+WireGuard is a registered trademark of Jason A. Donenfeld.
+NOTE
+printf '%s\n' "$address" >"$state/wg-easy.address"
+chmod 0644 "$state/wg-easy.address"
+chmod 0711 "$state"
+rm -f "$state/wg-easy.password"
+touch "$state/wg-easy.done"
