@@ -170,6 +170,7 @@ class QGA:
             except QGAError as e:
                 last = e
                 time.sleep(5)
+                self.wait_ready(900)  # Windows may still finish an update and not answer for minutes.
         raise last
 
 
