@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VMArea/cloud-images/releases"><img src="https://img.shields.io/badge/releases-one%20per%20image-006f49" alt="Releases"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/VMArea/cloud-images?color=006f49" alt="MIT licence"></a>
-  <a href="https://images.vmarea.com"><img src="https://img.shields.io/badge/status-images.vmarea.com-006f49" alt="Image status"></a>
+  <a href="https://github.com/VMArea/cloud-images/releases"><img src="https://img.shields.io/badge/releases-one%20per%20image-0B0C0E" alt="Releases"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/VMArea/cloud-images?color=0B0C0E" alt="MIT licence"></a>
+  <a href="https://images.vmarea.com"><img src="https://img.shields.io/badge/status-images.vmarea.com-0B0C0E" alt="Image status"></a>
 </p>
 
 Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. Every hour we check whether a published image misses an update.
