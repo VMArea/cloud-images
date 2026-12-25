@@ -168,6 +168,7 @@ def make_build_iso(recipe, work, password, apps, updates):
         f.write(x)
     iso = os.path.join(work, "build.iso")
     sh("genisoimage", "-quiet", "-allow-limited-size", "-V", "VMAREA_BUILD", "-J", "-joliet-long", "-r", "-o", iso, stage)
+    shutil.rmtree(stage)
     return iso
 
 

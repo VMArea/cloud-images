@@ -11,14 +11,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 sys.dont_write_bytecode = True
 from lib.common import get, get_json, load_json, write_json  # noqa: E402
 from lib.plan import parse, stamp  # noqa: E402
+from lib.problems import report  # noqa: E402
 
 RESTART, ALARM = dt.timedelta(hours=3), dt.timedelta(hours=6)
 PRIVATE_ALARM = dt.timedelta(hours=14)
 
 
-def judge(now, index, watch, state, private=None):
-    """Returns (restart the check?, messages, new state). index and watch are None when the page is unreachable."""
-    messages, new = [], dict(state)
+def judge(now, index, watch, state, private=None, can_restart=True):
+    """Returns (restart the check?, messages, new state). index and watch are None when the page is unreachable.
+    new["problems"] holds what is wrong now, for the mail of the image rollout."""
+    messages, new, problems = [], dict(state), {}
     last = parse(watch["checked_at"]) if watch else parse(state["checked_at"]) if state.get("checked_at") else None
     new["checked_at"] = stamp(last) if last else None
     if not last:
@@ -27,7 +29,7 @@ def judge(now, index, watch, state, private=None):
     else:
         new.pop("blind_since", None)
     silent = now - last
-    restart = silent > RESTART and (not state.get("restarted") or now - parse(state["restarted"]) >= dt.timedelta(hours=1))
+    restart = can_restart and silent > RESTART and (not state.get("restarted") or now - parse(state["restarted"]) >= dt.timedelta(hours=1))
     if restart:
         new["restarted"] = stamp(now)
 
@@ -36,23 +38,29 @@ def judge(now, index, watch, state, private=None):
             new[key] = stamp(now)
             messages.append((subject, body))
 
-    if silent > ALARM:
-        once_a_day("told_silent", "The hourly image check is silent", f"Last sign of life: {stamp(last)}. A restart was tried. Look at the Actions tab of the repository.")
+    if silent > (ALARM if can_restart else RESTART):
+        told = "A restart was tried." if can_restart else "This watchdog may not start it."
+        once_a_day("told_silent", "The hourly image check is silent", f"Last sign of life: {stamp(last)}. {told} Look at the Actions tab of the repository.")
+        problems["silent"] = ("The hourly check of the public images is silent", "On GitHub open VMArea/cloud-images, Actions, Watch: turn it on if it is off, then Run workflow", f"last sign of life {stamp(last)}. {told}")
     else:
         new.pop("told_silent", None)
     if private:
         if now - parse(private["finished_at"]) > PRIVATE_ALARM:
             once_a_day("told_private", "The private image builder is silent", f"Its last round ended at {private['finished_at']}.")
+            problems["private"] = ("The private image builder is silent", "On ws1 run: systemctl status cloud-images-build.timer cloud-images-build.service", f"its last round ended at {private['finished_at']}")
         else:
             new.pop("told_private", None)
     if watch:
         if watch["paused"]:
             once_a_day("told_paused", "Automatic image builds are paused", "Set the repository variable AUTOMATION_PAUSED to false to continue.")
+            problems["paused"] = ("Automatic image builds are paused", "Set the repository variable AUTOMATION_PAUSED to false to continue", "nothing new is published")
         late = {i: d["due"] for i, d in watch["images"].items() if d.get("late")}
         fresh = {i: due for i, due in late.items() if state.get("late", {}).get(i) != due}
         if fresh:
             messages.append(("Urgent images are late", "\n".join(f"{i}: {watch['images'][i]['urgency']}, was due {due}. {watch['images'][i]['reason']}" for i, due in fresh.items())))
         new["late"] = late
+        if late:
+            problems["late"] = ("Urgent public images are late", "Open VMArea/cloud-images, Issues and Actions", ", ".join(f"{i} was due {due}" for i, due in late.items()))
     if index:
         tags = {f"{r['os']}-{r['version']}": r.get("tag") for r in index["images"]}
         before = state.get("tags")
@@ -64,6 +72,11 @@ def judge(now, index, watch, state, private=None):
             if gone:
                 messages.append(("Images are no longer offered", "\n".join(gone)))
         new["tags"] = tags
+        since = {**{i: stamp(now) for i, t in (before or {}).items() if t and not tags.get(i)}, **state.get("missing", {})}
+        new["missing"] = {i: t for i, t in since.items() if not tags.get(i) and now - parse(t) < dt.timedelta(days=2)}
+        if new["missing"]:
+            problems["missing"] = ("Public images are no longer offered", "Open images.vmarea.com and look for withdrawn builds", ", ".join(new["missing"]))
+    new["problems"] = problems
     return restart, messages, new
 
 
@@ -88,7 +101,7 @@ def main():
             print(f"{name}.json: {type(e).__name__}: {e}", file=sys.stderr)
             got[name] = None
     private = load_json(os.environ["PRIVATE_ROUND"]) if os.environ.get("PRIVATE_ROUND") else None
-    restart, messages, new = judge(now, got["index"], got["watch"], state, private)
+    restart, messages, new = judge(now, got["index"], got["watch"], state, private, bool(os.environ.get("TOKEN_CMD")))
     if restart:
         print("starting the hourly check")
         try:
@@ -105,6 +118,8 @@ def main():
         return 0
     if ok:
         write_json(path, new)
+        if os.environ.get("PROBLEMS_DIR"):
+            report(os.environ["PROBLEMS_DIR"], new["problems"])
         if os.environ.get("HEARTBEAT_URL"):
             get(os.environ["HEARTBEAT_URL"], timeout=30)
     return 0 if ok else 1

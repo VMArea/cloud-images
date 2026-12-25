@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -18,7 +19,15 @@ ROOT = os.path.dirname(HERE)
 HOSTNAME = "vmarea-test-hostname-0123"
 MAC = "52:54:00:12:34:56"
 DISK_GB = 60
-RDP_PORT = 33389
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+RDP_PORT = free_port()
 results = []
 SECRETS_FILE = None
 
@@ -410,7 +419,6 @@ def main():
             for _ in range(6):
                 rdp_auth("Wrong" + secrets.token_hex(4))
             check("RDP login still works after 6 failed RDP attempts", rdp_auth(pw1))
-        import socket
         s = socket.socket()
         s.settimeout(5)
         try:

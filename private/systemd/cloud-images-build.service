@@ -10,6 +10,8 @@ Group=cloud-images
 SupplementaryGroups=kvm
 EnvironmentFile=/etc/cloud-images/builder.env
 WorkingDirectory=/opt/cloud-images
+# A new kernel arrives readable for root only, and libguestfs starts its helper with it.
+ExecStartPre=+/bin/sh -c 'chmod a+r /boot/vmlinuz-*'
 ExecStartPre=/opt/cloud-images/private/update-scripts
 ExecStart=/opt/cloud-images/private/build-cycle
 TimeoutStartSec=12h
@@ -18,3 +20,20 @@ ProtectSystem=strict
 ReadWritePaths=/var/lib/cloud-images /opt/cloud-images /var/tmp
 ProtectHome=yes
 PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+DevicePolicy=closed
+DeviceAllow=/dev/kvm rw
+# The software list mounts the image read-only through FUSE. Its helper is a setuid program, so NoNewPrivileges must stay off.
+DeviceAllow=/dev/fuse rw
+# Everything else on this machine goes first.
+Nice=15
+CPUWeight=20
+CPUQuota=800%
+IOSchedulingClass=idle
+IOWeight=10
+IOReadBandwidthMax=/var/lib 200M
+IOWriteBandwidthMax=/var/lib 200M
+MemoryHigh=10G
+MemoryMax=12G
+OOMScoreAdjust=800
