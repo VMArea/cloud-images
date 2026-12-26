@@ -39,7 +39,7 @@ For SELinux guests the libguestfs appliance needs `setfiles`: install `policycor
 
 The libguestfs appliance forwards DNS to the host's `/etc/resolv.conf`. If that points at a local stub resolver such as 127.0.0.53, point it at a real upstream resolver first, or package installs inside the image fail.
 
-See [TESTING.md](TESTING.md) for what the tests check.
+See [TESTING.md](../TESTING.md) for what the tests check.
 
 ## Notes
 

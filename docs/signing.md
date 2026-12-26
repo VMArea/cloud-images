@@ -39,7 +39,3 @@ publish/verify --key publish/cosign.pub <folder>
 ```
 
 Do not rely on the signature of that release. Use a newer build.
-
-## Private builder
-
-Images that we do not publish are signed with a separate key that only our own platform trusts. A signature by that key never means that an image was published here. `publish/sign` never creates a key: if a key is missing, it stops.
