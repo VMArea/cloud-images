@@ -3,7 +3,7 @@
 | Workflow | When | What it does | May write |
 |---|---|---|---|
 | Check | Each pull request and push | Tests scripts, workflows and recipes. No secret | Nothing |
-| Watch | Every hour | Compares the published images with the package repositories, starts builds, updates the status page | Start workflows, page, issues |
+| Watch | Several times a day | Compares the published images with the package repositories, starts builds, updates the status page | Start workflows, page, issues |
 | Build | Started by Watch or by hand | Builds, boots and scans one image, compares it with the previous build, signs and publishes it | Releases, only in the `release` job |
 | Withdraw | By hand | Marks a bad build and makes the one before it current again | Releases, page |
 | Status page | After the others, or by hand | Builds [images.vmarea.com](https://images.vmarea.com) from the releases | Page |
@@ -15,8 +15,8 @@
 
 | Urgency | Rule | Start | Target |
 |---|---|---|---|
-| exploited | The update closes a hole on [CISA's list of exploited holes](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | At the next hourly check | 6 hours |
-| critical | The distribution, or the AlmaLinux advisories for the same hole, rate it critical | At the next hourly check | 24 hours |
+| exploited | The update closes a hole on [CISA's list of exploited holes](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | At the next check | 6 hours |
+| critical | The distribution, or the AlmaLinux advisories for the same hole, rate it critical | At the next check | 24 hours |
 | normal | Any other update, or a change of our own | When the image is 7 days old | Weekly |
 | monthly | Nothing changed | When the image is 28 days old | Monthly |
 

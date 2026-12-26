@@ -50,5 +50,5 @@ done
 want=$(cd "$dir" && sha256sum -- * | awk '{print $2" sha256:"$1}' | LC_ALL=C sort)
 got=$(gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.digest)"' | LC_ALL=C sort)
 [ "$want" = "$got" ] || die "the uploaded files differ from the local ones; the draft stays unpublished"
-gh release edit "$tag" --draft=false --latest=false
+gh release edit "$tag" --draft=false --latest
 echo "published https://github.com/$GH_REPO/releases/tag/$tag"

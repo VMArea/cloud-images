@@ -8,7 +8,7 @@
   <a href="https://images.vmarea.com"><img src="https://img.shields.io/badge/status-images.vmarea.com-0B0C0E" alt="Image status"></a>
 </p>
 
-Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. Every hour we check whether a published image misses an update.
+Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. Several times a day we check whether a published image misses an update.
 
 ## Images
 
@@ -43,9 +43,10 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 printf '#cloud-config\nuser: root\npassword: change-me\nchpasswd: {expire: false}\n' > user-data
 cloud-localds seed.iso user-data
-qemu-img resize debian-13-*.qcow2 20G
+image=$(ls debian-13-*.qcow2)
+qemu-img resize "$image" 20G
 qemu-system-x86_64 -enable-kvm -m 2048 -nic user,model=virtio \
-  -drive file=debian-13-*.qcow2,if=virtio -drive file=seed.iso,if=virtio
+  -drive file="$image",if=virtio -drive file=seed.iso,if=virtio
 ```
 
 Log in as `root`. The disk grows to fill its size on first boot. Builds from before December 2026 have another signature: see [docs/signing.md](docs/signing.md).
