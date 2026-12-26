@@ -1,14 +1,23 @@
-<p align="center">
-  <img src=".github/assets/banner.png" alt="VMArea cloud images: tested and signed, for KVM and QEMU" width="100%">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img src=".github/assets/banner-light.png" alt="VMArea cloud images: tested and signed, for KVM and QEMU" width="100%">
+</picture>
 
-<p align="center">
-  <a href="https://github.com/VMArea/cloud-images/releases"><img src="https://img.shields.io/badge/releases-one%20per%20image-0B0C0E" alt="Releases"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/VMArea/cloud-images?color=0B0C0E" alt="MIT licence"></a>
-  <a href="https://images.vmarea.com"><img src="https://img.shields.io/badge/status-images.vmarea.com-0B0C0E" alt="Image status"></a>
-</p>
+# Cloud images
 
-Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts from the vendor's official image, is verified, customised, booted and tested, then signed. Several times a day we check whether a published image misses an update.
+[![CI](https://img.shields.io/github/actions/workflow/status/VMArea/cloud-images/check.yml?branch=main&label=CI&style=flat-square&labelColor=0B0C0E)](https://github.com/VMArea/cloud-images/actions/workflows/check.yml)
+[![Update check](https://img.shields.io/github/actions/workflow/status/VMArea/cloud-images/watch.yml?branch=main&label=update%20check&style=flat-square&labelColor=0B0C0E)](https://github.com/VMArea/cloud-images/actions/workflows/watch.yml)
+[![Downloads](https://img.shields.io/github/downloads/VMArea/cloud-images/total?label=downloads&style=flat-square&labelColor=0B0C0E&color=C6F432)](https://github.com/VMArea/cloud-images/releases)
+[![License: MIT](https://img.shields.io/github/license/VMArea/cloud-images?style=flat-square&labelColor=0B0C0E&color=C6F432)](LICENSE)
+
+Ready-to-boot qcow2 images for KVM and QEMU with cloud-init, built from each distribution's official image, then booted, tested and signed.
+
+<p>
+  <a href="https://images.vmarea.com"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/download-dark.svg"><img src=".github/assets/download-light.svg" alt="" width="16" height="16" align="absmiddle"></picture>&nbsp;Download</a>&nbsp;&nbsp;
+  <a href="docs"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/docs-dark.svg"><img src=".github/assets/docs-light.svg" alt="" width="16" height="16" align="absmiddle"></picture>&nbsp;Docs</a>&nbsp;&nbsp;
+  <a href="SECURITY.md"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/security-dark.svg"><img src=".github/assets/security-light.svg" alt="" width="16" height="16" align="absmiddle"></picture>&nbsp;Security</a>&nbsp;&nbsp;
+  <a href="https://github.com/VMArea/cloud-images/issues"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/support-dark.svg"><img src=".github/assets/support-light.svg" alt="" width="16" height="16" align="absmiddle"></picture>&nbsp;Issues</a>
+</p>
 
 ## Images
 
@@ -25,17 +34,19 @@ Ready-to-boot qcow2 images for KVM and QEMU with cloud-init. Each one starts fro
 | Rocky Linux | 8, 9, 10 |
 <!-- versions:end -->
 
-Download the current build of each system from [images.vmarea.com](https://images.vmarea.com). It also shows build dates, test results, waiting updates and withdrawn builds. Every build is a release of its own, for example `debian-13-20261223.12`.
+[images.vmarea.com](https://images.vmarea.com) has the current build of each one, with test results and waiting updates. We compare the images with the package repositories several times a day and rebuild when an update needs it.
 
-Deprecated means that the vendor ships no more fixes. A deprecated version stays available; plan to move to a newer one.
-
-Ubuntu and Windows Server recipes are here too, but those images are not published: Ubuntu's trademark policy and Windows licensing do not allow it. Build them yourself.
+A deprecated version no longer gets fixes from its vendor. It stays available, but move to a newer one.
 
 ## Quick start
 
-Put the image, `SHA256SUMS` and `SHA256SUMS.sigstore.json` of one release into a folder. Check them, then boot with a cloud-init seed:
+Set `IMAGE` to a build from [images.vmarea.com](https://images.vmarea.com). This downloads it, checks the signature and boots it:
 
 ```sh
+IMAGE=debian-13-20261224.4
+URL=https://github.com/VMArea/cloud-images/releases/download/$IMAGE
+curl -fL --remote-name-all "$URL/$IMAGE.qcow2" "$URL/SHA256SUMS" "$URL/SHA256SUMS.sigstore.json"
+
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity https://github.com/VMArea/cloud-images/.github/workflows/build.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
@@ -43,56 +54,44 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 printf '#cloud-config\nuser: root\npassword: change-me\nchpasswd: {expire: false}\n' > user-data
 cloud-localds seed.iso user-data
-image=$(ls debian-13-*.qcow2)
-qemu-img resize "$image" 20G
-qemu-system-x86_64 -enable-kvm -m 2048 -nic user,model=virtio \
-  -drive file="$image",if=virtio -drive file=seed.iso,if=virtio
+qemu-img resize "$IMAGE.qcow2" 20G
+qemu-system-x86_64 -enable-kvm -m 2048 -nographic -nic user,model=virtio \
+  -drive file="$IMAGE.qcow2",if=virtio -drive file=seed.iso,if=virtio,format=raw
 ```
 
-Log in as `root`. The disk grows to fill its size on first boot. Builds from before December 2026 have another signature: see [docs/signing.md](docs/signing.md).
+Log in as `root` with the password from `user-data`. The disk grows to 20 GB on the first boot. You need [cosign](https://docs.sigstore.dev/cosign/system_config/installation/), QEMU and `cloud-localds` (package `cloud-image-utils` on Debian and Ubuntu). There are [other ways to verify an image](docs/signing.md).
 
-## What's inside
+## What's in an image
 
-- QEMU guest agent and cloud-init, ready for password, SSH key, hostname and network.
-- Security updates on first boot and then every day (Linux). The server is never restarted for them. See [updates](#updates).
-- A swap file sized to RAM, UTC and `en_US.UTF-8`.
-- A few everyday tools: curl, wget, nano, vim, htop, unzip.
-- No machine ID, SSH host keys, logs or build leftovers.
+- cloud-init and the QEMU guest agent, ready for a password, SSH keys, hostname and network
+- a swap file on servers with up to 8 GiB of RAM, UTC and the `en_US.UTF-8` locale
+- curl, wget, nano, vim and unzip
+- no machine ID, SSH host keys or logs from the build
 
-## Updates
+Linux images install updates on the first boot and then once a day. They never restart by themselves, so a new kernel waits until you do.
 
-New Linux servers install updates once a day at a random time. A new kernel only runs after a restart, and that is your decision.
-
-| System | Every day |
+| System | Installed every day |
 |---|---|
-| Debian, Ubuntu | Security updates, with `unattended-upgrades` |
-| AlmaLinux, Rocky Linux, openSUSE Leap | Security updates |
+| Debian, AlmaLinux, Rocky Linux, openSUSE Leap | Security updates |
 | Fedora, CentOS Stream, Arch Linux | All updates |
-| FreeBSD | Nothing after the first boot: run `freebsd-update` and `pkg upgrade` yourself |
+| FreeBSD | Nothing after the first boot. Use `freebsd-update` and `pkg upgrade` |
 
-CentOS Stream and Arch Linux do not mark security updates, so there is no smaller choice for them. Arch Linux can need a hand after a large update.
+Turn this off with `vmarea-auto-updates off`.
 
-```sh
-vmarea-auto-updates off      # and "on" or "status"
-```
+## Build one yourself
 
-## Build it yourself
+On Linux with KVM:
 
 ```sh
 ./build os/debian/13.yaml
-./test output/debian-13-<date>.qcow2
 ```
 
-Needs Linux with KVM. See [docs/building.md](docs/building.md) for requirements and recipe fields, [TESTING.md](TESTING.md) for the checks, and [windows/](windows/) for Windows Server.
+[docs/building.md](docs/building.md) lists the requirements and explains how to test the result. There are recipes for Ubuntu and [Windows Server](windows) as well. We do not publish those images, because Ubuntu's trademark policy and Windows licensing do not allow it.
 
-## Security
+## Contributing and security
 
-Every release has a signed `SHA256SUMS`, a record of where it was built, a software list and a vulnerability scan (no software list for FreeBSD). Vendor checksums and signatures are verified before anything is built. A build is only published when every check passes: see [docs/automation.md](docs/automation.md). Report problems as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md), which also says how fast we rebuild after a fix. [docs/automation.md](docs/automation.md) explains what a build must pass before it is published.
 
-## Contributing
+## License
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Licence
-
-[MIT](LICENSE). Each distribution keeps its own licences and trademarks.
+The build scripts are [MIT](LICENSE) licensed. Copyright 2026 RENEWBYTE LABS LTD. Each distribution keeps its own licenses and trademarks. We are not affiliated with the distributions, and they do not endorse these images.

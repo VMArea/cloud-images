@@ -1,6 +1,6 @@
 # Security
 
-Please report vulnerabilities privately to **hello@vmarea.com**, or use "Report a vulnerability" on the [Security tab](https://github.com/VMArea/cloud-images/security) when it is shown there. Do not open a public issue.
+Please report vulnerabilities privately to **security@vmarea.com**, or use "Report a vulnerability" on the [Security tab](https://github.com/VMArea/cloud-images/security) when it is shown there. Do not open a public issue.
 
 We reply within 3 working days.
 
